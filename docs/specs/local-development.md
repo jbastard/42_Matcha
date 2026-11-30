@@ -51,6 +51,7 @@ Initial variables, each spec adding its own (the rate-limit thresholds of `docs/
 | `NOMINATIM_EMAIL` | no | contact in the Nominatim User-Agent |
 | `UPLOADS_DIR` | no | re-encoded photos, `data/uploads` in development |
 | `SEED_DEMO_PASSWORD` | yes | password of the two Demo Accounts (`docs/specs/seed.md`) |
+| `MONITOR_HEARTBEAT_URL`, `BACKUP_HEARTBEAT_URL` | yes | Better Stack heartbeats, production only (`docs/specs/monitoring.md`) |
 
 ## Local data
 

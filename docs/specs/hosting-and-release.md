@@ -1,20 +1,18 @@
 # Hosting and release
 
-How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose, shared with Blackjack and a Valheim server) and how a pushed tag becomes a deployment. The edge and serving model follow ADR 0007; the process model follows ADR 0005; migrations follow ADR 0003. Steps only a human can perform are delivered later as a wizard (`mattpocock-skills:wizard`).
+How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose, shared with Blackjack) and how a pushed tag becomes a deployment. The serving model follows ADR 0007 and the edge proxy ADR 0009; the process model follows ADR 0005; migrations follow ADR 0003. Steps only a human can perform are delivered later as a wizard (`mattpocock-skills:wizard`).
 
 ## Topology
 
-- **`edge` stack** (`/opt/edge`, root): official Caddy 2 image publishing 80/tcp, 443/tcp and 443/udp, persistent `/data` volume (certificates, never treated as a cache), external Docker network `edge`. One site block per app:
-  - `matcha.dishaah.fr`: `reverse_proxy matcha-app:3000`
-  - `gamble.dishaah.fr`: `reverse_proxy blackjack-web:80`
-  - Compression and the automatic HTTP to HTTPS redirect only. Files versioned under `deploy/edge/`.
+- **`traefik` stack** (`/opt/traefik`, root, in place since 2026-11-30): `traefik:v3.7` publishing 80/tcp, 443/tcp and 443/udp (HTTP/3), Docker provider with `exposedbydefault=false` on the external network `proxy`, Let's Encrypt over HTTP-01 stored in the `traefik_letsencrypt` volume (never treated as a cache), HTTP to HTTPS redirect, no compression middleware. Logging json-file 10 MB x 5. A reference copy lives in this repo at `deploy/traefik/compose.yml` (R-GEN-12); changes are applied to the host by hand through the wizard, never by Matcha's deploy.
 - **`matcha` stack** (`/opt/matcha`, user `matcha`): publishes no port.
-  - `app`: `ghcr.io/jbastard/matcha-app:X.Y.Z`, one Node process serving `/api`, `/ws` and the SPA build (R-GEN-07 built-in server). On networks `edge` (alias `matcha-app`) and the stack's default network. Health check on `GET /health`, which answers `{ "status": "ok", "version": "X.Y.Z" }` with the version baked into the image. Security headers set by Express.
+  - `app`: `ghcr.io/jbastard/matcha-app:X.Y.Z`, one Node process serving `/api`, `/ws` and the SPA build (R-GEN-07 built-in server). On networks `proxy` and the stack's default network, with labels `traefik.enable=true`, a router `matcha` on `Host(\`matcha.dishaah.fr\`)` and entrypoint `websecure`, service port 3000. Express trusts exactly one proxy hop (`trust proxy` set to 1) so that `req.ip` is the client address. Health check on `GET /health`, which answers `{ "status": "ok", "version": "X.Y.Z" }` with the version baked into the image, or 503 with `"status": "error"` when the database does not answer (`docs/specs/monitoring.md`). Security headers and response compression (`compression` middleware) set by Express.
   - `migrate`: same image, runs the forward-only migrations and exits; `app` depends on it with `service_completed_successfully`.
   - `db`: `postgis/postgis` pinned to PostgreSQL 18, default network only.
-- **Blackjack**: unchanged images except its web Caddy listening on `:80` (plain HTTP), no published port, joined to `edge`.
+- **Blackjack** (already behind Traefik): unchanged images; a host-side `/opt/blackjack/compose.override.yml` and `Caddyfile.proxy` make its web Caddy listen on `:80`, drop its published ports and join `proxy` with a `gamble.dishaah.fr` router. Its `deploy.sh` runs a plain `docker compose up`, so the override survives its releases.
 - **DNS** (OVH): `matcha.dishaah.fr` A `151.80.233.236` and AAAA `2001:41d0:305:2100::7a51`.
-- **Reserved for the calls bonus**: 3478 and 5349 (tcp/udp) and a UDP relay range such as 49160-49200, for a host-networked coturn decided in the bonus spec.
+- **Firewall**: ufw is active, default deny incoming, allowing 22, 80 and 443/tcp. Ports published by Docker bypass ufw (Docker writes its own rules), so 443/udp works without a ufw rule; host-networked services do not.
+- **Reserved for the calls bonus**: 3478 and 5349 (tcp/udp) and a UDP relay range such as 49160-49200, for a host-networked coturn decided in the bonus spec; each needs a ufw rule.
 
 ## Files and data on the VPS
 
@@ -29,7 +27,7 @@ How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose
 ```
 
 - The repo holds `.env.example` with no secret (see `docs/specs/local-development.md`). The `.env` also holds `IMAGE_TAG` and `APP_UID`/`APP_GID`, rewritten by `deploy.sh` for the tag.
-- Memory: a 2 GiB swap file on the host; `mem_limit` of 1 GiB for `db`, 512 MiB for `app`, 256 MiB for `migrate`.
+- Memory: no swap on the host (about 6.5 GiB available once Valheim left); `mem_limit` of 1 GiB for `db`, 512 MiB for `app`, 256 MiB for `migrate`.
 - Logging: json-file, 10 MB x 5, as Blackjack.
 
 ## Release flow
@@ -61,7 +59,7 @@ Cutting a release goes through a project skill, `.claude/skills/release/SKILL.md
 
 ## Backups
 
-- Daily `pg_dump` (user `matcha` timer) into `data/backups`, kept 7 days.
+- Daily `pg_dump` into `data/backups`, kept 7 days, run by a system timer `matcha-backup.timer` whose service has `User=matcha`, as Blackjack's `blackjack-backup.timer` (04:30). Matcha's runs at a different time and pings `BACKUP_HEARTBEAT_URL` after a successful dump (`docs/specs/monitoring.md`).
 - A second restricted SSH key pulls `data/backups` and `data/uploads` off the host with `rrsync` in read-only mode.
 
 ## Secrets and access
@@ -72,12 +70,12 @@ Cutting a release goes through a project skill, `.claude/skills/release/SKILL.md
 
 ## Human-only steps (wizard input)
 
-1. Release BlackjackOnline with its web service on plain HTTP, no published port, joined to the external `edge` network.
-2. With sudo: create the `edge` network, install `/opt/edge` from `deploy/edge/`, stop Blackjack's web, start the edge, redeploy Blackjack, check `gamble.dishaah.fr`.
-3. Create the 2 GiB swap file.
-4. Create user `matcha` (docker group), `/opt/matcha` and `data/` directories, install `deploy.sh`.
-5. Generate the deploy key (forced command) and the backup key (`rrsync -ro`); store the deploy key, host, user and `known_hosts` in the `production` Environment.
-6. Write `/opt/matcha/.env` from `.env.example`.
-7. Add the `matcha.dishaah.fr` A and AAAA records.
-8. Push the first tag; make the GHCR package public after its first publish; check the certificate and `/health`.
-9. Install the daily backup timer; seed the 500+ profiles (R-GEN-06).
+1. Done on 2026-11-30: Valheim removed, `proxy` network and `/opt/traefik` created, Blackjack moved behind Traefik, `gamble.dishaah.fr` serving a Traefik certificate.
+2. Reboot the host if `/var/run/reboot-required` exists (unattended upgrades never reboot it).
+3. Create user `matcha` (docker group), `/opt/matcha` and `data/` directories, install `deploy.sh`.
+4. Generate the deploy key (forced command) and the backup key (`rrsync -ro`); store the deploy key, host, user and `known_hosts` in the `production` Environment.
+5. Write `/opt/matcha/.env` from `.env.example`.
+6. Add the `matcha.dishaah.fr` A and AAAA records.
+7. Push the first tag; make the GHCR package public after its first publish; check the certificate and `/health`.
+8. Install the daily backup timer; seed the 500+ profiles (R-GEN-06).
+9. Set up monitoring as listed in `docs/specs/monitoring.md`.

@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0009 for the edge proxy; the serving model stands
+---
+
 # Express serves the whole app behind a shared edge Caddy
 
 In production, one Express process serves the JSON API, `/ws` and the built SPA (static files plus an `index.html` fallback): Express is the "built-in server" of R-GEN-07, and no web server sits inside Matcha's own stack. TLS is terminated by a separate `edge` Compose stack on the VPS, an official Caddy image that owns ports 80 and 443 for every site on the host and only proxies to app containers over an external Docker network. This keeps the application within the letter of R-GEN-07 and R-GEN-04, while the host gets automatic certificates without certbot wiring.
