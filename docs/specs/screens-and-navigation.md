@@ -82,7 +82,7 @@ Each route has one access level, enforced by the router before rendering (and by
 
 Profile ids in routes are the user's `uuidv7` (ADR 0003). "Unavailable" covers a missing user, a block or fake report in either direction, and an incompatible or incomplete profile: the screen never says which.
 
-Bonus screens and additions (`docs/specs/bonus-overview.md`) are specified with each bonus: a Map destination (`/map`, a header link on wide screens, a "Map" button on Discover and Search on narrow screens, `docs/specs/interactive-map.md`), Meetups in Conversation, Profile view and a Meetups tab of Activity (`docs/specs/meetups.md`), the gallery inside My profile, OAuth buttons on Log in and Sign up, linked accounts in Settings.
+Bonus screens and additions (`docs/specs/bonus-overview.md`) are specified with each bonus: a Map destination (`/map`, a header link on wide screens, a "Map" button on Discover and Search on narrow screens, `docs/specs/interactive-map.md`), Meetups in Conversation, Profile view and a Meetups tab of Activity (`docs/specs/meetups.md`), the gallery in Onboarding step 3 and My profile (`docs/specs/gallery.md`), OAuth buttons on Log in and Sign up, linked accounts in Settings.
 
 ## State conventions
 

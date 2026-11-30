@@ -38,8 +38,11 @@ Mandatory hook: notification types are an open list in `shared/`, not a closed d
 
 ## Photo gallery
 
-- The gallery is the profile's photo manager upgraded: drag-and-drop upload, crop, rotate and filters in the browser (Cropper.js and canvas `filter`). The cap stays at 5 photos (R-PROF-01).
-- Edits are baked into the pixels before upload; the server validates and re-encodes the result through the same pipeline as any upload (R-SEC-03, R-SEC-05, issue 8).
+Detailed in `docs/specs/gallery.md` (issue 37).
+
+- The gallery replaces the photo manager in Onboarding and My profile: drag-and-drop upload of several files, a 4:5 crop, 90 degree rotation and five preset filters in the browser (`react-easy-crop` and canvas `filter`), and reordering (`@dnd-kit`). The cap stays at 5 photos (R-PROF-01).
+- Editing happens only before upload. Edits are baked into the pixels; the server validates and re-encodes the result through the same pipeline as any upload (R-SEC-03, R-SEC-05, issue 8).
+- The Profile Picture is always shown first, then the other photos in the order the user chose.
 
 Mandatory hook: the photo upload endpoint accepts any valid image, with no assumption about its origin.
 
