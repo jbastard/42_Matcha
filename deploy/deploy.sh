@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# Installed as /opt/matcha/deploy.sh. The CI deploy key is forced to run this script,
-# so it must only ever accept the commands below.
+# The CI deploy key is forced to run this script, so it must only ever accept the commands below.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
+source ./common.sh
 
 readonly IMAGE="ghcr.io/jbastard/matcha-app"
 readonly TAG_PATTERN='^v[0-9]+\.[0-9]+\.[0-9]+$'
+readonly EX_USAGE=64
 
 usage() {
 	echo "usage: deploy <vX.Y.Z> | status" >&2
-	exit 64
+	exit "$EX_USAGE"
 }
 
 current_version() {
-	sed -n 's/^IMAGE_TAG=//p' .env
+	env_var IMAGE_TAG
 }
 
 set_var() {
@@ -28,20 +29,23 @@ start() {
 	docker compose up -d --remove-orphans --wait --wait-timeout 120
 }
 
-dump_database() {
-	local tag="$1"
+require_running_db() {
 	[[ -f compose.yml ]] || return 0
-	docker compose ps --status running --services | grep -qx db || return 0
-	mkdir -p data/backups
-	docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip >"data/backups/pre-$tag.sql.gz"
+	if ! docker compose ps --status running --services | grep -qx db; then
+		echo "db is not running: start it before deploying, so the pre-deploy dump can be taken" >&2
+		exit 1
+	fi
 }
 
 deploy() {
 	local tag="$1" version="${1#v}" previous
 	previous="$(current_version)"
+	require_running_db
 	docker pull --quiet "$IMAGE:$version"
+	if [[ -f compose.yml ]]; then
+		dump_database "data/backups/pre-$tag.sql.gz"
+	fi
 	docker run --rm --entrypoint cat "$IMAGE:$version" /deploy/compose.yml >compose.yml.new
-	dump_database "$tag"
 	cp compose.yml compose.yml.previous 2>/dev/null || true
 	mv compose.yml.new compose.yml
 	set_var IMAGE_TAG "$version"
@@ -56,8 +60,11 @@ deploy() {
 	if [[ -n "$previous" && -f compose.yml.previous ]]; then
 		mv compose.yml.previous compose.yml
 		set_var IMAGE_TAG "$previous"
-		start && echo "Rolled back to v$previous" >&2
+		if start; then
+			echo "Rolled back to v$previous" >&2
+		fi
 	fi
+	docker image prune --force >/dev/null
 	exit 1
 }
 

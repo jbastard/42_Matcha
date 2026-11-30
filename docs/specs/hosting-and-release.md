@@ -20,6 +20,7 @@ How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose
 /opt/matcha/
   deploy.sh          from deploy/deploy.sh, target of the forced deploy key
   backup.sh          from deploy/backup.sh, run by matcha-backup.timer (deploy/systemd/)
+  common.sh          from deploy/common.sh, .env reader and checked pg_dump shared by both scripts
   compose.yml        extracted from the deployed image
   .env               production secrets, chmod 600, owner matcha (R-GEN-11)
   data/postgres/     bind mount, database files
