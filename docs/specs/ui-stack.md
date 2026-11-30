@@ -44,4 +44,4 @@ R-GEN-01 forbids any error, warning or notice in the browser console, on the lat
 3. A Playwright smoke test runs against the production build on Firefox and Chromium, visits every screen, and fails on any console message of type `warning` or `error` and on any `pageerror`.
 4. The same test catches failed asset requests (favicon, fonts, source maps), since a 404 shows in the console.
 
-The wider testing strategy is specified elsewhere.
+The wider testing strategy is in `docs/specs/testing.md`.

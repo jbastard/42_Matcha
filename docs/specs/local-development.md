@@ -55,7 +55,7 @@ Initial variables, each spec adding its own (the rate-limit thresholds of `docs/
 
 - Postgres uses a named Docker volume, which avoids ownership clashes between the container's postgres user and the developer.
 - Uploads go to `data/uploads/`, a bind mount ignored by Git, matching the VPS layout.
-- A Compose init script creates a second database, `matcha_test`, in the same container; tests reach it through `DATABASE_URL_TEST`. The rest of the test strategy is its own decision.
+- A Compose init script creates a second database, `matcha_test`, in the same container; tests reach it through `DATABASE_URL_TEST`. The test strategy is in `docs/specs/testing.md`.
 
 ## Commands
 
