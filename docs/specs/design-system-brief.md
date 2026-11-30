@@ -68,7 +68,7 @@ All screens of `screens-and-navigation.md`, each in every listed state.
 Visual proposals; each bonus spec may correct them before it is built (R-BONUS-01).
 
 - **Map**: the Map destination in both shells (`docs/specs/interactive-map.md`), plain round Leaflet markers and clusters styled with the tokens (accent for people, a neutral "You" marker for the viewer), the spider at maximum zoom, the profile preview on marker click (available and unavailable), the Criteria form without distance and sort, the OSM attribution, and the loading, nobody in view, capped and error states. A static background or live OSM tiles in development are both acceptable.
-- **Meetups**: proposal dialog (time, place, note) from Conversation, the Meetup card in the conversation in each state (proposed, accepted, declined, cancelled, cancelled because the Connection broke), Meetup notification rows.
+- **Meetups**: the proposal dialog (start time, place search with candidates and a small map, note, its errors) from Conversation and Profile view, the Meetup card pinned in the Conversation (proposed by me, proposed to me, accepted, with its small map), the Meetups tab of Activity (Upcoming and Past rows in every status: past, declined, cancelled by me, by the other or by the Connection, expired; empty), Meetup notification rows (`docs/specs/meetups.md`).
 - **Gallery**: the photo manager upgraded with drag-and-drop, crop, rotate and filters, the 5-photo cap visible.
 - **OAuth**: 42 and GitHub buttons on Log in and Sign up, the username confirmation step, linked accounts in Settings (link, unlink, the password-less case).
 - **Calls**: incoming call, outgoing call, call in progress (audio and video, mute, camera off, hang up), call ended and failed.

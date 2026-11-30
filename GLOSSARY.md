@@ -127,7 +127,7 @@ The moment a user stopped being online.
 _Avoid_: Last connection, last login
 
 **Meetup**:
-A real-life meeting one connected user proposes to the other, with a time and a place, which the other accepts or declines and either can cancel.
+A real-life meeting one connected user proposes to the other, with a time and a place, which the other accepts or declines and which can be cancelled until it starts.
 _Avoid_: Date, event, appointment
 
 ### Relationships

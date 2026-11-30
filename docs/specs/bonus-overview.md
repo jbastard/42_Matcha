@@ -27,9 +27,12 @@ Mandatory hook: none beyond ADR 0003.
 
 ## Meetups
 
-- A Meetup is proposed by one connected user to the other with a time, a place and an optional note; the other accepts or declines; either can cancel. Two people only.
+Detailed in `docs/specs/meetups.md` (issue 36).
+
+- A Meetup is proposed by one connected user to the other with a start time, a place found through Nominatim and an optional note; the invitee accepts or declines; the proposer can cancel a proposal and either can cancel an accepted Meetup. Two people only, at most one open Meetup per pair, never edited.
 - A Meetup is cancelled automatically when the Connection breaks (uncrush, block, fake report).
-- New notification types: meetup proposed, accepted, declined, cancelled, following the creation rule of the chat and notifications spec.
+- New notification types: meetup proposed, accepted, declined, cancelled, following the creation rule of the chat and notifications spec; a new `meetup` WebSocket event.
+- Shown as a card pinned in the Conversation and in a Meetups tab of Activity.
 
 Mandatory hook: notification types are an open list in `shared/`, not a closed database enum that forbids additions without a migration review.
 
