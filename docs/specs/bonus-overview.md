@@ -59,8 +59,10 @@ Mandatory hooks: the password hash column is nullable; a separate table holds ex
 
 ## Audio and video calls
 
-- One-to-one audio and video between connected users, over WebRTC.
-- Signaling goes through HTTP `POST` requests relayed to the other user as WebSocket events, so the WebSocket stays push-only (ADR 0005).
-- A coturn TURN server on the VPS, with short-lived HMAC credentials (`use-auth-secret`). It needs ports 3478 and 5349 and a UDP relay range open.
+Detailed in `docs/specs/calls.md` (issue 39).
+
+- One-to-one audio and video between connected users, over WebRTC; the callee must be Online, and a user is in at most one Call at a time.
+- Signaling goes through HTTP `POST` requests relayed to the other user as WebSocket events, so the WebSocket stays push-only (ADR 0005). No trickle ICE: each full SDP is sent once.
+- Media is always relayed through a coturn server on the VPS (`iceTransportPolicy: 'relay'`, ADR 0010), so neither user learns the other's IP address. Credentials are time-limited HMAC (`use-auth-secret`). It needs 3478 (UDP and TCP) and a UDP relay range open; no TURN over TLS.
 
 Mandatory hook: WebSocket events are a typed union in `shared/` that new event types can extend.

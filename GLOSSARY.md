@@ -134,12 +134,17 @@ _Avoid_: Last connection, last login
 A real-life meeting one connected user proposes to the other, with a time and a place, which the other accepts or declines and which can be cancelled until it starts.
 _Avoid_: Date, event, appointment
 
+**Call**:
+A live one-to-one audio or video conversation between two connected users, which the callee picks up or declines while it rings.
+_Avoid_: Video chat, visio, ring
+
 ### Relationships
 
 - A **User** has exactly one **Profile**.
 - A **Crush** goes from one **User** to another; two crushes in opposite directions form a **Connection**.
 - An **Uncrush** of a connected user breaks the **Connection** and closes their **Conversation**, which reopens with its history if they connect again.
 - A **Meetup** exists only between connected users and is cancelled when their **Connection** breaks.
+- A **Call** needs a **Connection** and an **Online** callee, and ends when their **Connection** breaks.
 - A **Block** or a **Fake Report** removes the crushes, and so the **Connection**, between the two users.
 - An **Unblock** lifts the block of a **Fake Report** but not the report itself.
 - Only **Compatible** users with a **Complete Profile** are suggested or found by search.

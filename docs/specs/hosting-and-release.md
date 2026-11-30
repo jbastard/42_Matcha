@@ -12,7 +12,7 @@ How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose
 - **Blackjack** (already behind Traefik): unchanged images; a host-side `/opt/blackjack/compose.override.yml` and `Caddyfile.proxy` make its web Caddy listen on `:80`, drop its published ports and join `proxy` with a `gamble.dishaah.fr` router. Its `deploy.sh` runs a plain `docker compose up`, so the override survives its releases.
 - **DNS** (OVH): `matcha.dishaah.fr` A `151.80.233.236` and AAAA `2001:41d0:305:2100::7a51`.
 - **Firewall**: ufw is active, default deny incoming, allowing 22, 80 and 443/tcp. Ports published by Docker bypass ufw (Docker writes its own rules), so 443/udp works without a ufw rule; host-networked services do not.
-- **Reserved for the calls bonus**: 3478 and 5349 (tcp/udp) and a UDP relay range such as 49160-49200, for a host-networked coturn decided in the bonus spec; each needs a ufw rule.
+- **Calls bonus**: a host-networked coturn service `turn` in the `matcha` stack, listening on 3478 (tcp/udp) with the UDP relay range 49160-49200, each opened by a ufw rule; no 5349 (`docs/specs/calls.md`, ADR 0010).
 
 ## Files and data on the VPS
 

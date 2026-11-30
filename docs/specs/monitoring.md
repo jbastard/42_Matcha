@@ -13,6 +13,7 @@ How the dev learns that Matcha or its host is unhealthy. It builds on `docs/spec
 | Memory | `MemAvailable` is under 10 % of `MemTotal` | host script |
 | Pending reboot | `/var/run/reboot-required` has existed for more than 7 days (file mtime) | host script |
 | App container | `app` is not `healthy`, or its restart count rose since the previous run | host script |
+| TURN server | the `turn` container is not running, or nothing listens on 3478/udp; skipped until the calls bonus is built (`docs/specs/calls.md`) | host script |
 | 42 OAuth secret | once a day, 42 rejects the client secret or its `secret_valid_until` is under 7 days away; skipped when 42 login is disabled (`docs/specs/oauth.md`) | host script |
 
 Disk, memory and reboot cover the whole host; the application signals cover Matcha only. Blackjack has no probe of its own; Traefik is covered by the HTTP monitor, which goes through it. Out of scope: application metrics, dashboards, log retention beyond Docker's json-file rotation, and the `rrsync` pull of backups to the dev's machine, which is checked by hand before the defense.
