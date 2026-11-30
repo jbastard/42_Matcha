@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!.env.example
+.git
+.github
+.claude
+**/*.test.ts
+**/test
+e2e
+docs
+data
+fr.subject.matcha.pdf
