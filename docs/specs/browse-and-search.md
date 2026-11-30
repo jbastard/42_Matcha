@@ -50,7 +50,7 @@ All bounds are inclusive. Any combination may be set; each one narrows the list.
 - A parameter at its default or at its outermost bound is left out of the URL.
 - `offset` exists on the API only; pages hold 20 profiles. The page is never in the SPA URL.
 - The API rejects an invalid parameter with 400 and per-field errors (hand-rolled validation, ADR 0001), and `GET /api/search` without any criterion with 400. The SPA ignores an invalid parameter it reads from the URL instead of showing an error.
-- The full HTTP contract belongs to the API contract spec (issue 28).
+- The full HTTP contract is in `docs/specs/api-contract.md`.
 
 ## Screen behaviour
 
@@ -59,7 +59,7 @@ The spec fixes behaviour; layout (panel, sheet on narrow screens) is the design 
 - Controls: RangeSlider for age and Popularity Score, a single-thumb slider for distance with a "No limit" end, a number control for Common Tags count, the Interest Tag input with chips, a sort select with a direction toggle.
 - Criteria apply on an explicit "Apply" button; a "Reset" button clears them all. Sort applies at once.
 - Discover shows a "Filters" button with the number of active Criteria.
-- Results load 20 at a time with a "Load more" button at the end of the list, hidden once a page returns fewer than 20 profiles. No infinite scroll, no total count.
+- Results load 20 at a time with a "Load more" button at the end of the list, hidden once a page answers `next: null`. No infinite scroll, no total count.
 
 States:
 

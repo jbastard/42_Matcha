@@ -79,7 +79,7 @@ Per ADR 0004, without tokens:
 
 ## Rate limiting
 
-`express-rate-limit` with its in-memory store, enough for a single instance. Every threshold is configurable through environment variables. Over the limit the API answers 429 with `Retry-After`.
+`express-rate-limit` with its in-memory store, enough for a single instance. Every threshold is configurable through environment variables. Over the limit the API answers 200 with the business code `rate_limited` and a `Retry-After` header (ADR 0008). Every outcome above is a business code of `docs/specs/api-contract.md`, never a 4xx.
 
 | Route | Limits |
 |---|---|
