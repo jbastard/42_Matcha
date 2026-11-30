@@ -28,7 +28,7 @@ How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose
   data/backups/      daily pg_dump and pre-deploy dumps
 ```
 
-- The repo holds `.env.example` with names only. The `.env` also holds `IMAGE_TAG` and `APP_UID`/`APP_GID`, rewritten by `deploy.sh` for the tag.
+- The repo holds `.env.example` with no secret (see `docs/specs/local-development.md`). The `.env` also holds `IMAGE_TAG` and `APP_UID`/`APP_GID`, rewritten by `deploy.sh` for the tag.
 - Memory: a 2 GiB swap file on the host; `mem_limit` of 1 GiB for `db`, 512 MiB for `app`, 256 MiB for `migrate`.
 - Logging: json-file, 10 MB x 5, as Blackjack.
 
