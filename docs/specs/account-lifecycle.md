@@ -34,7 +34,7 @@ Permanent and immediate: no grace period, no deactivation.
 
 ## Users without a password
 
-A user created through OAuth (bonus, `docs/specs/bonus-overview.md`) has no password. Email change and Account Deletion both need one, so for such a user Settings replaces both actions with a prompt to set a password through the password reset flow. The server answers `password_required` if either route is called without a password hash.
+A user created through OAuth (bonus, `docs/specs/oauth.md`) has no password. Email change and Account Deletion both need one, so for such a user Settings replaces both actions with a prompt to set a password through the password reset flow. The server answers `password_required` if either route is called without a password hash.
 
 ## Fake Reports
 

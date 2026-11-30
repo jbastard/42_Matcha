@@ -52,6 +52,8 @@ Initial variables, each spec adding its own (the rate-limit thresholds of `docs/
 | `UPLOADS_DIR` | no | re-encoded photos, `data/uploads` in development |
 | `SEED_DEMO_PASSWORD` | yes | password of the two Demo Accounts (`docs/specs/seed.md`) |
 | `MONITOR_HEARTBEAT_URL`, `BACKUP_HEARTBEAT_URL` | yes | Better Stack heartbeats, production only (`docs/specs/monitoring.md`) |
+| `OAUTH_42_CLIENT_ID`, `OAUTH_42_CLIENT_SECRET`, `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | yes | OAuth bonus; empty disables the provider (`docs/specs/oauth.md`) |
+| `OAUTH_42_BASE_URL`, `OAUTH_GITHUB_BASE_URL`, `OAUTH_GITHUB_API_URL` | no | provider origins, overridden by tests |
 
 ## Local data
 

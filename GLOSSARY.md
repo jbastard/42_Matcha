@@ -11,8 +11,12 @@ A person's account: identity, credentials and verification state.
 _Avoid_: Account, member
 
 **Verified User**:
-A user who has confirmed their email address through the link sent at registration or a password reset; only verified users can log in.
+A user who has confirmed their email address through the link sent at registration or a password reset, or whose email was asserted as verified by the provider of a Linked Account at sign-up; only verified users can log in.
 _Avoid_: Active user, confirmed account
+
+**Linked Account**:
+A 42 or GitHub identity attached to a user, letting them log in through that provider instead of a password; a user has at most one per provider and is never linked automatically.
+_Avoid_: OAuth account, social login, external identity
 
 **Demo Account**:
 One of two seeded users whose password the developer knows, used to show the site live at the defense; every other seeded user cannot be logged into.

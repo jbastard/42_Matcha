@@ -99,5 +99,5 @@ To record in `docs/dependencies.md` when they are added (ADR 0001):
 
 ## Later
 
-- OAuth login (bonus): the user model must allow a user without a password; see `docs/specs/bonus-overview.md`.
+- OAuth login (bonus): the user model must allow a user without a password; see `docs/specs/oauth.md`.
 - Email change and Account Deletion: `docs/specs/account-lifecycle.md`.

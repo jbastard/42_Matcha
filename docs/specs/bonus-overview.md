@@ -48,9 +48,11 @@ Mandatory hook: the photo upload endpoint accepts any valid image, with no assum
 
 ## OAuth login
 
-- Two providers, 42 intra and GitHub, through a hand-written authorization code flow: `state` always, PKCE where the provider supports it. No library that manages users or sessions (R-GEN-02, ADR 0001).
-- Signing up through a provider creates a user without a password; the user confirms a username prefilled from the provider. The provider's email counts as verified only when the provider asserts it; otherwise the usual verification email is sent (R-AUTH-03).
-- An existing account is never linked automatically on a matching email. Linking a provider is done from the settings while logged in.
+Detailed in `docs/specs/oauth.md` (issue 38).
+
+- Two providers, 42 intra and GitHub, through a hand-written authorization code flow: `state` and PKCE S256 always, one callback URI per provider against mix-up. No library that manages users or sessions (R-GEN-02, ADR 0001).
+- One button per provider for both sign-in and sign-up. An unknown identity completes sign-up on a screen prefilled from the provider, without a password. The email counts as verified only when the provider asserts it (GitHub can, 42 never does); otherwise the usual verification email is sent (R-AUTH-03).
+- An existing account is never linked automatically on a matching email. Linked Accounts are added and removed from Settings; the last way to log in cannot be removed.
 - A user without a password can set one through the password reset flow.
 
 Mandatory hooks: the password hash column is nullable; a separate table holds external identities (provider, subject at the provider, user).
