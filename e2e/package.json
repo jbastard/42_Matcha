@@ -9,8 +9,9 @@
     "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "@matcha/shared": "*",
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@matcha/shared": "*",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
