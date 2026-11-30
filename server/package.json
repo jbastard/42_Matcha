@@ -6,14 +6,22 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "lint": "eslint . --max-warnings 0",
-    "test": "node --import ./test/fail-on-warning.ts --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\""
+    "test": "node --import ./test/fail-on-warning.ts --test \"src/**/!(*.int).test.ts\" \"scripts/**/!(*.int).test.ts\"",
+    "test:int": "NODE_ENV=test node --env-file=../.env --import ./test/fail-on-warning.ts --test --test-concurrency=1 --test-global-setup=./test/global-setup.ts \"src/**/*.int.test.ts\" \"test/**/*.int.test.ts\""
   },
   "dependencies": {
-    "@matcha/shared": "*"
+    "@matcha/shared": "*",
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
+    "helmet": "^8.3.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/compression": "^1.8.1",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "eslint": "^10.16.0",
     "globals": "^17.14.0",
     "typescript": "^6.0.3",
