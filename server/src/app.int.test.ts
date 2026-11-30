@@ -2,24 +2,8 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDb } from './db.ts';
 import { readVersion } from './version.ts';
+import { CONTENT_SECURITY_POLICY, cspDirectives, SECURITY_HEADERS } from '@matcha/shared/test/security-headers.ts';
 import { silentLogger, startApp, type TestApp } from '../test/app.ts';
-
-const CONTENT_SECURITY_POLICY =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self'; media-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
-
-const PERMISSIONS_POLICY =
-  'camera=(self), microphone=(self), geolocation=(self), accelerometer=(), bluetooth=(), display-capture=(), gyroscope=(), hid=(), idle-detection=(), magnetometer=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()';
-
-const SECURITY_HEADERS = {
-  'strict-transport-security': 'max-age=31536000',
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'strict-origin-when-cross-origin',
-  'permissions-policy': PERMISSIONS_POLICY,
-};
-
-function directives(policy: string | null): string[] {
-  return (policy ?? '').split(';').map((directive) => directive.trim());
-}
 
 describe('app', () => {
   let app: TestApp;
@@ -110,7 +94,7 @@ describe('app', () => {
     ]) {
       it(`sets every header of the security spec on ${name} in production`, async () => {
         const response = await fetch(`${production.url}${path}`);
-        assert.deepEqual(directives(response.headers.get('content-security-policy')), directives(CONTENT_SECURITY_POLICY));
+        assert.deepEqual(cspDirectives(response.headers.get('content-security-policy')), cspDirectives(CONTENT_SECURITY_POLICY));
         for (const [header, value] of Object.entries(SECURITY_HEADERS)) {
           assert.equal(response.headers.get(header), value, header);
         }

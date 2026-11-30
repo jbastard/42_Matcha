@@ -58,7 +58,7 @@ Set by Express (`helmet` configured explicitly, plus one hand-set header) on eve
 | `Strict-Transport-Security` | `max-age=31536000`, no `includeSubDomains`, no preload: `dishaah.fr` hosts other services |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin`, not helmet's `no-referrer`: OSM tile requests must carry the origin (`docs/specs/interactive-map.md`) |
-| `Permissions-Policy` | `camera=(self), microphone=(self), geolocation=(self), accelerometer=(), bluetooth=(), display-capture=(), gyroscope=(), hid=(), idle-detection=(), magnetometer=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()`; `autoplay` and `fullscreen` are left out for the calls bonus (`docs/specs/calls.md`); set by hand, helmet does not |
+| `Permissions-Policy` | `camera=(self), microphone=(self), geolocation=(self), accelerometer=(), display-capture=(), gyroscope=(), hid=(), idle-detection=(), magnetometer=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()`; `bluetooth` is left out because Chromium rejects it as an unrecognized feature with a console warning (R-GEN-01); `autoplay` and `fullscreen` are left out for the calls bonus (`docs/specs/calls.md`); set by hand, helmet does not |
 | `Cache-Control` on `/api` | `no-store`, except `GET /api/photos/:id` ([Photo access](#photo-access)) |
 
 `react-easy-crop` injects a `<style>` element by default, which `style-src 'self'` blocks: it runs with `disableAutomaticStylesInjection` and its stylesheet is imported in the bundle (`docs/specs/gallery.md`).
