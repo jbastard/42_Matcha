@@ -37,7 +37,7 @@ Events, typed in the `shared/` package:
 
 - Plain text, 1 to 1000 characters after trim, validated on the server (R-SEC-05) and always rendered as text, never as HTML (R-SEC-02).
 - `POST /api/conversations/:id/messages` checks, in the same transaction as the insert, that the two users are still connected; otherwise 403.
-- `GET /api/conversations/:id/messages?before=<id>` returns 50 messages per page, cursor on the `uuidv7` id.
+- `GET /api/conversations/:id/messages?before=<id>` returns 50 messages per page, cursor on the message id (`bigint`, ADR 0003).
 - Sending is rate limited to 30 messages per minute per user.
 
 ### Read state
