@@ -1,1 +1,5 @@
 fr.subject.matcha.pdf
+.env
+data/
+node_modules/
+dist/

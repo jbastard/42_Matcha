@@ -1,0 +1,91 @@
+export type NodeEnv = 'development' | 'test' | 'production';
+
+export type Config = {
+  nodeEnv: NodeEnv;
+  port: number;
+  publicUrl: string;
+  databaseUrl: string;
+  databaseUrlTest: string | null;
+};
+
+export type ConfigResult =
+  | { ok: true; config: Config }
+  | { ok: false; errors: string[] };
+
+type Env = Record<string, string | undefined>;
+
+const NODE_ENVS: readonly NodeEnv[] = ['development', 'test', 'production'];
+
+export function parseConfig(env: Env): ConfigResult {
+  const errors: string[] = [];
+
+  function required(name: string): string | null {
+    const value = env[name]?.trim();
+    if (!value) {
+      errors.push(`${name} is missing`);
+      return null;
+    }
+    return value;
+  }
+
+  function nodeEnv(): NodeEnv | null {
+    const value = required('NODE_ENV');
+    if (value === null) return null;
+    const match = NODE_ENVS.find((candidate) => candidate === value);
+    if (!match) errors.push(`NODE_ENV must be one of ${NODE_ENVS.join(', ')}`);
+    return match ?? null;
+  }
+
+  function port(name: string): number | null {
+    const value = required(name);
+    if (value === null) return null;
+    const number = Number(value);
+    if (!/^\d+$/.test(value) || number < 1 || number > 65535) {
+      errors.push(`${name} must be a port number between 1 and 65535`);
+      return null;
+    }
+    return number;
+  }
+
+  function url(name: string, protocols: string[]): string | null {
+    const value = required(name);
+    if (value === null) return null;
+    if (!URL.canParse(value) || !protocols.includes(new URL(value).protocol)) {
+      errors.push(`${name} must be a URL starting with ${protocols.map((p) => `${p}//`).join(' or ')}`);
+      return null;
+    }
+    return value;
+  }
+
+  function origin(name: string): string | null {
+    const value = url(name, ['http:', 'https:']);
+    if (value === null) return null;
+    const parsed = new URL(value);
+    if (parsed.origin !== value.replace(/\/$/, '')) {
+      errors.push(`${name} must be an origin, with no path, query or fragment`);
+      return null;
+    }
+    return parsed.origin;
+  }
+
+  const postgres = ['postgres:', 'postgresql:'];
+  const parsedNodeEnv = nodeEnv();
+  const parsedPort = port('PORT');
+  const publicUrl = origin('PUBLIC_URL');
+  const databaseUrl = url('DATABASE_URL', postgres);
+  const databaseUrlTest = parsedNodeEnv === 'test' ? url('DATABASE_URL_TEST', postgres) : null;
+
+  if (parsedNodeEnv === null || parsedPort === null || publicUrl === null || databaseUrl === null || errors.length > 0) {
+    return { ok: false, errors };
+  }
+  return { ok: true, config: { nodeEnv: parsedNodeEnv, port: parsedPort, publicUrl, databaseUrl, databaseUrlTest } };
+}
+
+export function loadConfig(): Config {
+  const result = parseConfig(process.env);
+  if (!result.ok) {
+    process.stderr.write(`Invalid configuration:\n${result.errors.map((error) => `- ${error}\n`).join('')}`);
+    process.exit(1);
+  }
+  return result.config;
+}

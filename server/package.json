@@ -1,0 +1,17 @@
+{
+  "name": "@matcha/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@matcha/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.3"
+  }
+}

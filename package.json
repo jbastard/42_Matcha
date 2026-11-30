@@ -1,0 +1,25 @@
+{
+  "name": "matcha",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "env:init": "node server/scripts/env-init.ts",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "overrides": {
+    "eslint-plugin-react": {
+      "eslint": "^10.16.0"
+    }
+  }
+}
