@@ -1,6 +1,6 @@
 import { test as base, expect, type BrowserContext } from '@playwright/test';
 
-function watchProblems(context: BrowserContext): string[] {
+export function watchBrowserProblems(context: BrowserContext): string[] {
   const problems: string[] = [];
   context.on('console', (message) => {
     if (message.type() === 'warning' || message.type() === 'error') {
@@ -21,12 +21,16 @@ function watchProblems(context: BrowserContext): string[] {
   return problems;
 }
 
+export function expectNoBrowserProblems(problems: string[]): void {
+  expect(problems, 'the browser reported warnings, errors or failed requests').toEqual([]);
+}
+
 export const test = base.extend<{ browserProblems: string[] }>({
   browserProblems: [
     async ({ context }, use) => {
-      const problems = watchProblems(context);
+      const problems = watchBrowserProblems(context);
       await use(problems);
-      expect(problems, 'the browser reported warnings, errors or failed requests').toEqual([]);
+      expectNoBrowserProblems(problems);
     },
     { auto: true },
   ],
