@@ -3,3 +3,6 @@ fr.subject.matcha.pdf
 data/
 node_modules/
 dist/
+e2e/server.log
+e2e/test-results/
+e2e/playwright-report/

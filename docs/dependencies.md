@@ -19,18 +19,19 @@ Not shipped in the server image or the client bundle.
 
 | Package | Workspace | Purpose | Admissibility |
 |---|---|---|---|
-| `typescript` | client, server, shared | `tsc` typechecking only; Node strips types at runtime and Vite builds the client | type checker; no validation, accounts or SQL |
-| `@types/node` | server | Node API types for `tsc` | type declarations only |
+| `typescript` | client, server, shared, e2e | `tsc` typechecking only; Node strips types at runtime and Vite builds the client | type checker; no validation, accounts or SQL |
+| `@types/node` | server, e2e | Node API types for `tsc` | type declarations only |
 | `@types/react`, `@types/react-dom` | client | React API types for `tsc` | type declarations only |
 | `@types/express`, `@types/compression`, `@types/pg` | server | Types of the server's runtime dependencies for `tsc` | type declarations only |
 | `concurrently` | root | Runs the server and Vite in parallel in `npm run dev`, with prefixed logs, stopping both together (`docs/specs/local-development.md`) | process runner; no validation, accounts or SQL |
 | `vite` | client | Dev server with HMR and production build of the SPA (ADR 0002) | bundler; no validation, accounts or SQL |
 | `@vitejs/plugin-react` | client | JSX transform and React Fast Refresh for Vite | build plugin; no validation, accounts or SQL |
-| `eslint` | client, server, shared | Lint with `--max-warnings 0` (`docs/specs/testing.md`, R-GEN-01) | static analysis; no validation, accounts or SQL |
-| `@eslint/js` | client, server, shared | ESLint's recommended JavaScript rules | lint rules only |
-| `typescript-eslint` | client, server, shared | Parses TypeScript for ESLint and adds its recommended rules | lint parser and rules only |
+| `eslint` | client, server, shared, e2e | Lint with `--max-warnings 0` (`docs/specs/testing.md`, R-GEN-01) | static analysis; no validation, accounts or SQL |
+| `@eslint/js` | client, server, shared, e2e | ESLint's recommended JavaScript rules | lint rules only |
+| `typescript-eslint` | client, server, shared, e2e | Parses TypeScript for ESLint and adds its recommended rules | lint parser and rules only |
 | `eslint-plugin-react-dom` | client | `react-dom/no-dangerously-set-innerhtml` as an error (`docs/specs/security.md`, No HTML sinks) | lint rules only |
 | `globals` | client, server | Browser and Node global names for ESLint | data list only |
+| `@playwright/test` | e2e | Runs the production build on Firefox and Chromium at 375 and 1280 px and fails on console warnings or errors, page errors and failed requests (R-GEN-01, R-GEN-08, R-GEN-10, `docs/specs/testing.md`) | browser test runner; no validation, accounts or SQL |
 
 ## Version notes
 

@@ -9,7 +9,8 @@
   "workspaces": [
     "shared",
     "server",
-    "client"
+    "client",
+    "e2e"
   ],
   "scripts": {
     "env:init": "node server/scripts/env-init.ts",
@@ -19,7 +20,8 @@
     "typecheck": "npm run typecheck --workspaces",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "test:int": "npm run test:int -w @matcha/server"
+    "test:int": "npm run test:int -w @matcha/server",
+    "test:e2e": "npm run build -w @matcha/client && npm run test:e2e -w @matcha/e2e"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

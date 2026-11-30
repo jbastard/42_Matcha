@@ -59,3 +59,36 @@ jobs:
       - name: Database logs
         if: failure()
         run: docker compose logs db
+
+  e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Firefox and Chromium
+        run: npx playwright install --with-deps chromium firefox
+      - name: Generate the CI .env
+        run: npm run env:init
+      - name: Start the development stack
+        run: docker compose up -d --wait
+      - name: Build the client for production
+        run: npm run build -w @matcha/client
+      - name: Playwright with the console, build and server-log checks
+        run: npm run test:e2e -w @matcha/e2e
+      - name: Upload the server log and Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: |
+            e2e/server.log
+            e2e/test-results/
+          retention-days: 7
