@@ -6,7 +6,7 @@ Bonus routes are specified by each bonus spec and follow the conventions below. 
 
 ## Types in `shared/`
 
-- `shared/src/api/` holds one module per domain (`auth`, `session`, `me`, `profiles`, `browse`, `activity`, `chat`, `notifications`) and an `ApiRoutes` type keyed by `"METHOD /path"`, giving for each route `{ query?, body?, response }`.
+- `shared/src/api/` holds one module per domain (`auth`, `session`, `me`, `profiles`, `browse`, `activity`, `chat`, `notifications`, and per bonus, such as `map` of `docs/specs/interactive-map.md`) and an `ApiRoutes` type keyed by `"METHOD /path"`, giving for each route `{ query?, body?, response }`.
 - `shared/src/ws.ts` holds `WsEvent`, a discriminated union on `type` that bonuses extend.
 - These are TypeScript types only: nothing validates at runtime from them. Validation is the homegrown module of `shared/` (ADR 0001), run by the client before sending and always again by the server (R-SEC-05).
 - The homegrown `fetch` client and the Express handlers are typed through `ApiRoutes`.

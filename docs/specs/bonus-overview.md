@@ -16,9 +16,11 @@ A bonus is merged only when finished. There are no feature flags.
 
 ## Interactive map
 
-- The viewer's own position uses the browser Geolocation API with `enableHighAccuracy`, only to centre the map, with consent.
-- Other users are placed at their stored point rounded server-side to a 0.01 degree grid (about 1 km). The raw point never leaves the server (ADR 0003, R-PROF-07).
-- Shown users follow the browse eligibility (complete profile, compatible, no block either way), restricted to the visible bounds, at most 200, with marker clustering.
+Detailed in `docs/specs/interactive-map.md` (issue 35).
+
+- The map opens on the viewer's own stored Location; it never calls the browser Geolocation API.
+- Users are placed at their stored point snapped server-side to a 0.01 degree grid (about 1 km). The raw point never leaves the server (ADR 0003, R-PROF-07).
+- Shown users are the Search population, narrowed by the Criteria and the visible bounds, at most 1000, with marker clustering.
 - Leaflet 1.9.4 with OpenStreetMap tiles; attribution displayed and the default `Referrer-Policy` kept so tile requests carry the origin.
 
 Mandatory hook: none beyond ADR 0003.
