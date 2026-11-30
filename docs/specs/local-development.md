@@ -33,7 +33,7 @@ Every host port is a variable in `.env`; the defaults avoid the usual collisions
 - **Same names in every environment.** The production `.env` on the VPS (`/opt/matcha/.env`) uses the same names, plus `IMAGE_TAG`, `APP_UID` and `APP_GID` written by `deploy.sh`.
 - **`server/src/config.ts`**, hand-written, reads and validates every variable at startup and exits with the list of missing or invalid ones. The rest of the server reads configuration only from this module, never from `process.env`.
 - **`.env.example` is committed with no secret**: every name, a one-line comment each, non-secret values filled (hosts, ports, `MAIL_FROM`), secrets left empty. `docs/specs/hosting-and-release.md` reads "no secret" where it said "names only".
-- **`npm run env:init`** copies `.env.example` to `.env` and fills the development secrets with random values (`POSTGRES_PASSWORD`, and the matching `DATABASE_URL` and `DATABASE_URL_TEST`). It never overwrites an existing `.env`. Written in Node with no dependency.
+- **`npm run env:init`** copies `.env.example` to `.env` and fills the development secrets with random values (`POSTGRES_PASSWORD`, and the matching `DATABASE_URL` and `DATABASE_URL_TEST`; `SEED_DEMO_PASSWORD`). It never overwrites an existing `.env`. Written in Node with no dependency.
 - **`.gitignore`** lists `.env` and `data/`; `.env.example` stays tracked.
 
 Initial variables, each spec adding its own (the rate-limit thresholds of `docs/specs/authentication.md` among them):
@@ -50,6 +50,7 @@ Initial variables, each spec adding its own (the rate-limit thresholds of `docs/
 | `MAILPIT_UI_PORT` | no | host port of the Mailpit UI |
 | `NOMINATIM_EMAIL` | no | contact in the Nominatim User-Agent |
 | `UPLOADS_DIR` | no | re-encoded photos, `data/uploads` in development |
+| `SEED_DEMO_PASSWORD` | yes | password of the two Demo Accounts (`docs/specs/seed.md`) |
 
 ## Local data
 

@@ -14,6 +14,10 @@ _Avoid_: Account, member
 A user who has confirmed their email address through the link sent at registration or a password reset; only verified users can log in.
 _Avoid_: Active user, confirmed account
 
+**Demo Account**:
+One of two seeded users whose password the developer knows, used to show the site live at the defense; every other seeded user cannot be logged into.
+_Avoid_: Test user, admin account
+
 **Profile**:
 The public part of a user: gender, sexual preference, biography, interest tags, photos, birth date and location.
 _Avoid_: Card, page
