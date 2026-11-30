@@ -13,8 +13,15 @@
   ],
   "scripts": {
     "env:init": "node server/scripts/env-init.ts",
+    "dev": "docker compose up -d --wait && npm run db:migrate && concurrently --kill-others --names server,client --prefix-colors blue,green \"node --watch --env-file=.env server/src/main.ts\" \"npm run dev -w @matcha/client\"",
+    "db:migrate": "node --env-file=.env server/scripts/migrate.ts",
+    "db:reset": "node --env-file=.env server/scripts/db-reset.ts",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "test:int": "npm run test:int -w @matcha/server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
   }
 }

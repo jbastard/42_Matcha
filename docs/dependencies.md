@@ -8,6 +8,10 @@ Every npm dependency of the repository, with its justification against the libra
 |---|---|---|---|
 | `react` | client | UI library named by the subject (R-GEN-03, ADR 0002) | renders components; no validation, accounts or SQL |
 | `react-dom` | client | Renders React into the browser DOM (ADR 0002) | DOM renderer; no validation, accounts or SQL |
+| `express` | server | HTTP router and built-in server, the micro-framework named by the subject (R-GEN-02, R-GEN-07, ADR 0001, ADR 0007) | routing and responses; no validation, accounts or SQL |
+| `helmet` | server | Sets the CSP, HSTS, `X-Content-Type-Options` and `Referrer-Policy` headers of `docs/specs/security.md` | response headers only; named as admissible by ADR 0001 |
+| `compression` | server | Gzip and Brotli response compression, since the Traefik edge has none (ADR 0009) | response encoding only; no validation, accounts or SQL |
+| `pg` | server | Raw PostgreSQL driver behind the homegrown `query`/`one`/`many`/`transaction` helper (R-GEN-05, ADR 0003) | sends hand-written SQL with `$n` parameters; builds no query; named as admissible by ADR 0001 |
 
 ## Development
 
@@ -18,6 +22,8 @@ Not shipped in the server image or the client bundle.
 | `typescript` | client, server, shared | `tsc` typechecking only; Node strips types at runtime and Vite builds the client | type checker; no validation, accounts or SQL |
 | `@types/node` | server | Node API types for `tsc` | type declarations only |
 | `@types/react`, `@types/react-dom` | client | React API types for `tsc` | type declarations only |
+| `@types/express`, `@types/compression`, `@types/pg` | server | Types of the server's runtime dependencies for `tsc` | type declarations only |
+| `concurrently` | root | Runs the server and Vite in parallel in `npm run dev`, with prefixed logs, stopping both together (`docs/specs/local-development.md`) | process runner; no validation, accounts or SQL |
 | `vite` | client | Dev server with HMR and production build of the SPA (ADR 0002) | bundler; no validation, accounts or SQL |
 | `@vitejs/plugin-react` | client | JSX transform and React Fast Refresh for Vite | build plugin; no validation, accounts or SQL |
 | `eslint` | client, server, shared | Lint with `--max-warnings 0` (`docs/specs/testing.md`, R-GEN-01) | static analysis; no validation, accounts or SQL |
