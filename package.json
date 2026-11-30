@@ -16,10 +16,5 @@
     "typecheck": "npm run typecheck --workspaces",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
-  },
-  "overrides": {
-    "eslint-plugin-react": {
-      "eslint": "^10.16.0"
-    }
   }
 }

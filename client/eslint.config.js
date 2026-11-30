@@ -1,5 +1,5 @@
 import js from '@eslint/js';
-import react from 'eslint-plugin-react';
+import reactDom from 'eslint-plugin-react-dom';
 import globals from 'globals';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
@@ -11,10 +11,9 @@ export default defineConfig(
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
-    plugins: { react },
-    settings: { react: { version: 'detect' } },
+    plugins: { 'react-dom': reactDom },
     rules: {
-      'react/no-danger': 'error',
+      'react-dom/no-dangerously-set-innerhtml': 'error',
     },
   },
 );

@@ -20,13 +20,13 @@ Not shipped in the server image or the client bundle.
 | `@types/react`, `@types/react-dom` | client | React API types for `tsc` | type declarations only |
 | `vite` | client | Dev server with HMR and production build of the SPA (ADR 0002) | bundler; no validation, accounts or SQL |
 | `@vitejs/plugin-react` | client | JSX transform and React Fast Refresh for Vite | build plugin; no validation, accounts or SQL |
-| `eslint` | client | Lint with `--max-warnings 0` (`docs/specs/ui-stack.md`, R-GEN-01) | static analysis; no validation, accounts or SQL |
-| `@eslint/js` | client | ESLint's recommended JavaScript rules | lint rules only |
-| `typescript-eslint` | client | Parses TypeScript for ESLint and adds its recommended rules | lint parser and rules only |
-| `eslint-plugin-react` | client | `react/no-danger` as an error (`docs/specs/security.md`, No HTML sinks) | lint rules only |
-| `globals` | client | Browser global names for ESLint | data list only |
+| `eslint` | client, server, shared | Lint with `--max-warnings 0` (`docs/specs/testing.md`, R-GEN-01) | static analysis; no validation, accounts or SQL |
+| `@eslint/js` | client, server, shared | ESLint's recommended JavaScript rules | lint rules only |
+| `typescript-eslint` | client, server, shared | Parses TypeScript for ESLint and adds its recommended rules | lint parser and rules only |
+| `eslint-plugin-react-dom` | client | `react-dom/no-dangerously-set-innerhtml` as an error (`docs/specs/security.md`, No HTML sinks) | lint rules only |
+| `globals` | client, server | Browser and Node global names for ESLint | data list only |
 
 ## Version notes
 
 - `typescript` stays on 6.0: `typescript-eslint` 8 supports `<6.1.0`, so TypeScript 7 would fail peer resolution in `npm ci`.
-- `eslint-plugin-react` 7.37 declares a peer range up to ESLint 9, and every ESLint 9 release is deprecated, so installing it would print `npm warn deprecated`. The root `package.json` overrides its `eslint` peer to ESLint 10. Only `react/no-danger` is enabled; it reports `dangerouslySetInnerHTML` under ESLint 10.
+- `eslint-plugin-react-dom` rather than `eslint-plugin-react`: `eslint-plugin-react` 7.37 declares a peer range up to ESLint 9, so with ESLint 10 `npm ci` fails peer resolution, and every ESLint 9 release is deprecated (`npm warn deprecated`). `eslint-plugin-react-dom` (eslint-react project) declares any ESLint version and is built against ESLint 10.

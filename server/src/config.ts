@@ -1,4 +1,6 @@
-export type NodeEnv = 'development' | 'test' | 'production';
+const NODE_ENVS = ['development', 'test', 'production'] as const;
+
+export type NodeEnv = (typeof NODE_ENVS)[number];
 
 export type Config = {
   nodeEnv: NodeEnv;
@@ -13,8 +15,6 @@ export type ConfigResult =
   | { ok: false; errors: string[] };
 
 type Env = Record<string, string | undefined>;
-
-const NODE_ENVS: readonly NodeEnv[] = ['development', 'test', 'production'];
 
 export function parseConfig(env: Env): ConfigResult {
   const errors: string[] = [];

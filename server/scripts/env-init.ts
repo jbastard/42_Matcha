@@ -16,14 +16,16 @@ export function generateSecrets(): Secrets {
   };
 }
 
-const LINE = /^([A-Z][A-Z0-9_]*)=(.*)$/;
+const ENV_ASSIGNMENT = /^([A-Z][A-Z0-9_]*)=(.*)$/;
+
+export function parseEnvLine(line: string): [name: string, value: string] | null {
+  const match = ENV_ASSIGNMENT.exec(line);
+  return match ? [match[1], match[2]] : null;
+}
 
 export function renderEnv(example: string, secrets: Secrets): string {
-  const values = new Map<string, string>();
-  for (const line of example.split('\n')) {
-    const match = LINE.exec(line);
-    if (match) values.set(match[1], match[2]);
-  }
+  const lines = example.split('\n').map((text) => ({ text, entry: parseEnvLine(text) }));
+  const values = new Map(lines.map(({ entry }) => entry).filter((entry) => entry !== null));
 
   function value(name: string): string {
     const found = values.get(name);
@@ -33,11 +35,11 @@ export function renderEnv(example: string, secrets: Secrets): string {
 
   const user = encodeURIComponent(value('POSTGRES_USER'));
   const password = encodeURIComponent(secrets.postgresPassword);
-  const server = `postgres://${user}:${password}@localhost:${value('DB_PORT')}`;
+  const databaseServerUrl = `postgres://${user}:${password}@localhost:${value('DB_PORT')}`;
   const generated = new Map([
     ['POSTGRES_PASSWORD', secrets.postgresPassword],
-    ['DATABASE_URL', `${server}/${encodeURIComponent(value('POSTGRES_DB'))}`],
-    ['DATABASE_URL_TEST', `${server}/matcha_test`],
+    ['DATABASE_URL', `${databaseServerUrl}/${encodeURIComponent(value('POSTGRES_DB'))}`],
+    ['DATABASE_URL_TEST', `${databaseServerUrl}/matcha_test`],
     ['SEED_DEMO_PASSWORD', secrets.seedDemoPassword],
     ['TURN_SECRET', secrets.turnSecret],
   ]);
@@ -46,12 +48,11 @@ export function renderEnv(example: string, secrets: Secrets): string {
     if (!values.has(name)) throw new Error(`.env.example has no line for ${name}`);
   }
 
-  return example
-    .split('\n')
-    .map((line) => {
-      const name = LINE.exec(line)?.[1];
-      const replacement = name === undefined ? undefined : generated.get(name);
-      return replacement === undefined ? line : `${name}=${replacement}`;
+  return lines
+    .map(({ text, entry }) => {
+      if (!entry) return text;
+      const replacement = generated.get(entry[0]);
+      return replacement === undefined ? text : `${entry[0]}=${replacement}`;
     })
     .join('\n');
 }

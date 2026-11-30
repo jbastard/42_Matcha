@@ -3,30 +3,25 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { generateSecrets, initEnv, renderEnv } from './env-init.ts';
+import { generateSecrets, initEnv, parseEnvLine, renderEnv } from './env-init.ts';
 
 const example = readFileSync(new URL('../../.env.example', import.meta.url), 'utf8');
 const secrets = { postgresPassword: 'pg-secret', seedDemoPassword: 'demo-secret', turnSecret: 'turn-secret' };
 
-function parse(text: string): Map<string, string> {
-  return new Map(
-    text
-      .split('\n')
-      .filter((line) => /^[A-Z]/.test(line))
-      .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
-  );
+function envValues(text: string): Map<string, string> {
+  return new Map(text.split('\n').map(parseEnvLine).filter((entry) => entry !== null));
 }
 
 describe('renderEnv', () => {
   it('fills every generated secret', () => {
-    const env = parse(renderEnv(example, secrets));
+    const env = envValues(renderEnv(example, secrets));
     assert.equal(env.get('POSTGRES_PASSWORD'), 'pg-secret');
     assert.equal(env.get('SEED_DEMO_PASSWORD'), 'demo-secret');
     assert.equal(env.get('TURN_SECRET'), 'turn-secret');
   });
 
   it('builds both connection strings from POSTGRES_PASSWORD and the example values', () => {
-    const env = parse(renderEnv(example, secrets));
+    const env = envValues(renderEnv(example, secrets));
     const url = new URL(env.get('DATABASE_URL') ?? '');
     const testUrl = new URL(env.get('DATABASE_URL_TEST') ?? '');
     for (const parsed of [url, testUrl]) {
@@ -40,7 +35,7 @@ describe('renderEnv', () => {
   });
 
   it('escapes the password in the connection strings', () => {
-    const env = parse(renderEnv(example, { ...secrets, postgresPassword: 'a@b/c:d' }));
+    const env = envValues(renderEnv(example, { ...secrets, postgresPassword: 'a@b/c:d' }));
     assert.equal(decodeURIComponent(new URL(env.get('DATABASE_URL') ?? '').password), 'a@b/c:d');
   });
 
@@ -50,7 +45,7 @@ describe('renderEnv', () => {
     const generated = ['POSTGRES_PASSWORD', 'DATABASE_URL', 'DATABASE_URL_TEST', 'SEED_DEMO_PASSWORD', 'TURN_SECRET'];
     assert.equal(rendered.length, original.length);
     original.forEach((line, index) => {
-      if (!generated.includes(line.slice(0, line.indexOf('=')))) assert.equal(rendered[index], line);
+      if (!generated.includes(parseEnvLine(line)?.[0] ?? '')) assert.equal(rendered[index], line);
     });
   });
 

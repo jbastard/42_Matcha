@@ -43,7 +43,7 @@ One table in the homegrown validation module of `shared/` (ADR 0001), run by the
 
 ## No HTML sinks
 
-- No `dangerouslySetInnerHTML`, no `innerHTML`, no `insertAdjacentHTML`. ESLint `react/no-danger` is an error.
+- No `dangerouslySetInnerHTML`, no `innerHTML`, no `insertAdjacentHTML`. ESLint `react-dom/no-dangerously-set-innerhtml` (`eslint-plugin-react-dom`) is an error.
 - No HTML string is ever passed to Leaflet (`bindPopup`, `bindTooltip`, `divIcon` `html`): popups render through a React portal and markers use DOM nodes built with `textContent`. Nominatim and OSM labels are third-party text.
 - User and third-party text (names, username, biography, tags, messages, Meetup notes, place and Location labels, OAuth `login`) is always rendered as React text.
 - Email is plain text only (`text` part of Nodemailer, no `html`): nothing to escape. Links are built from `PUBLIC_URL` (`docs/specs/local-development.md`).
