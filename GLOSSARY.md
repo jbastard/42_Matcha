@@ -84,13 +84,21 @@ _Avoid_: Match, friendship
 One user's decision to make another user and themself mutually invisible, which removes any crush between them.
 _Avoid_: Ban, mute
 
+**Unblock**:
+Lifting a block one has set, which makes the two users visible to each other again without restoring anything the block removed.
+_Avoid_: Unban, unmute
+
 **Fake Report**:
-One user's claim that another user's profile is not a real person, which also blocks that user for the reporter.
+One user's claim that another user's profile is not a real person, which also blocks that user for the reporter and can never be withdrawn.
 _Avoid_: Flag, complaint
 
 **Visit**:
 One user viewing another user's profile.
 _Avoid_: View, profile hit
+
+**Account Deletion**:
+A user permanently erasing themself, their profile and everything attached to them, at once and beyond recovery.
+_Avoid_: Deactivation, closing the account
 
 ### Activity
 
@@ -125,4 +133,5 @@ _Avoid_: Date, event, appointment
 - An **Uncrush** of a connected user breaks the **Connection** and closes their **Conversation**, which reopens with its history if they connect again.
 - A **Meetup** exists only between connected users and is cancelled when their **Connection** breaks.
 - A **Block** or a **Fake Report** removes the crushes, and so the **Connection**, between the two users.
+- An **Unblock** lifts the block of a **Fake Report** but not the report itself.
 - Only **Compatible** users with a **Complete Profile** are suggested or found by search.

@@ -6,7 +6,7 @@ Target schema of the mandatory part, its bonus hooks and the migration plan. Eng
 
 - Keys: `uuid default uuidv7()` for entities in URLs (users, photos, conversations); `bigint generated always as identity` for internal rows (ADR 0003).
 - Every timestamp is `timestamptz`; `created_at` defaults to `now()`.
-- Every foreign key to `users` is `on delete cascade`. Photo files are deleted by the application. The account lifecycle spec (issue 30) may refine this in a later migration.
+- Every foreign key to `users` is `on delete cascade`: Account Deletion is one `DELETE` of the `users` row (`docs/specs/account-lifecycle.md`). Photo files are deleted by the application.
 - Simple invariants are mirrored as `CHECK` constraints for defence in depth. The hand-rolled server validation stays the source of error messages (R-SEC-05).
 - Derived state that queries filter or sort on (`is_complete`, `popularity_score`) is a stored column, recomputed by one repository function in the same transaction as every write that affects it. No triggers.
 - No enum types. Closed sets use `text` with a `CHECK`; open sets (notification types) use plain `text` typed in `shared/`.
@@ -20,6 +20,7 @@ Target schema of the mandatory part, its bonus hooks and the migration plan. Eng
 | `id` | `uuid` | PK, default `uuidv7()` |
 | `username` | `text` | not null, unique, `CHECK (username ~ '^[a-z0-9_]{3,20}$')` |
 | `email` | `text` | not null, unique index on `lower(email)` |
+| `pending_email` | `text` | nullable; an email change awaiting confirmation, not unique |
 | `first_name` | `text` | not null, length 1..50 |
 | `last_name` | `text` | not null, length 1..50 |
 | `password_hash` | `text` | nullable: OAuth users have none (bonus hook) |
@@ -45,7 +46,7 @@ ADR 0004 and `docs/specs/authentication.md`.
 |---|---|---|
 | `token_hash` | `bytea` | PK, SHA-256 |
 | `user_id` | `uuid` | not null, FK `users` |
-| `purpose` | `text` | not null, `CHECK (purpose in ('email_verification', 'password_reset'))` |
+| `purpose` | `text` | not null, `CHECK (purpose in ('email_verification', 'password_reset', 'email_change'))` |
 | `expires_at` | `timestamptz` | not null |
 
 ## Profiles

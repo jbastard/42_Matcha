@@ -67,6 +67,7 @@ Each route has one access level, enforced by the router before rendering (and by
 | Email verification | `/verify?token=` | any | verifying, verified, invalid or expired | R-AUTH-03 |
 | Forgot password | `/forgot-password` | public | form, sent (same message whether or not the email exists) | R-AUTH-05 |
 | Reset password | `/reset-password?token=` | any | form, done, invalid or expired | R-AUTH-05 |
+| Confirm email change | `/confirm-email?token=` | any | confirming, confirmed, invalid or expired, address taken meanwhile | R-PROF-03 |
 | Onboarding | `/onboarding` | auth | step 1 about you (birth date, gender, Interested in, bio), step 2 Interest Tags, step 3 photos and Profile Picture, step 4 location (consent asked, or refused then entered by hand) | R-PROF-01, R-PROF-07, R-PROF-08 |
 | Discover | `/discover` | complete | suggestions, loading, empty (filters too narrow), error | R-BROW-01..06 |
 | Search | `/search` | complete | criteria, results, loading, no results, error | R-SRCH-01, R-SRCH-02 |
@@ -76,7 +77,7 @@ Each route has one access level, enforced by the router before rendering (and by
 | Conversation | `/chat/:id` | complete | open, closed (connection broken: input disabled), loading | R-CHAT-01, R-VIEW-05 |
 | Notifications | `/notifications` | complete | list, empty, loading | R-NOTI-01, R-NOTI-02 |
 | My profile | `/me` | auth | form, saving, field errors; shows own Popularity Score, photos, location with "Use my current location" | R-PROF-01, R-PROF-03, R-PROF-06, R-PROF-09 |
-| Settings | `/settings` | auth | account (first name, last name, email; username read-only), password change | R-PROF-03 |
+| Settings | `/settings` | auth | account (first name, last name, email; username read-only), email change (form, waiting for confirmation with Cancel), password change, Blocked users (list with Unblock, empty), Delete account (password dialog); without a password, email change and Delete account become a prompt to set one | R-PROF-03, R-VIEW-09 |
 | Not found | `*` | any | default | |
 
 Profile ids in routes are the user's `uuidv7` (ADR 0003). "Unavailable" covers a missing user, a block or fake report in either direction, and an incompatible or incomplete profile: the screen never says which.

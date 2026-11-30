@@ -5,7 +5,7 @@ Registration, email verification, login, password reset and logout (R-AUTH-01..0
 ## Identifiers
 
 - **Username**: `[a-z0-9_]{3,20}`, stored lowercase, unique, never changes (R-PROF-03 does not list it as editable). Login uses the username only (R-AUTH-04).
-- **Email**: unique, compared case-insensitively. Changing it is part of the account lifecycle, specified elsewhere.
+- **Email**: unique, compared case-insensitively. Changing it is specified in `docs/specs/account-lifecycle.md`.
 
 ## Registration
 
@@ -30,6 +30,7 @@ Email verification and password reset share one mechanism: a random 256-bit toke
 |---|---|---|
 | Email verification | 24 h | user becomes verified |
 | Password reset | 1 h | password replaced, all the user's sessions deleted, user becomes verified |
+| Email change | 24 h | pending email becomes the email (`docs/specs/account-lifecycle.md`) |
 
 Issuing a new token of a purpose deletes the user's previous tokens of that purpose.
 
@@ -87,6 +88,7 @@ Per ADR 0004, without tokens:
 | Registration | 5 per hour per IP |
 | Password reset request | 3 per hour per email; 10 per hour per IP |
 | Verification resend | 3 per hour per email; 10 per hour per IP |
+| Email change request | 3 per hour per user |
 
 ## Dependencies
 
@@ -98,4 +100,4 @@ To record in `docs/dependencies.md` when they are added (ADR 0001):
 ## Later
 
 - OAuth login (bonus): the user model must allow a user without a password; see `docs/specs/bonus-overview.md`.
-- Email change and account deletion: account lifecycle.
+- Email change and Account Deletion: `docs/specs/account-lifecycle.md`.

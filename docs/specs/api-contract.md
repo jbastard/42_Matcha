@@ -127,6 +127,8 @@ type Me = {
   id: string;
   username: string;
   email: string;
+  pendingEmail: string | null;
+  hasPassword: boolean;
   firstName: string;
   lastName: string;
   profile: {
@@ -141,6 +143,8 @@ type Me = {
   };
   profileComplete: boolean;
 };
+
+type BlockedUser = UserRef & { firstName: string; blockedAt: string; reported: boolean };
 ```
 
 No shape ever carries another user's email, password hash, Birth Date or raw point (R-VIEW-01, R-PROF-07). Photo URLs are `/api/photos/:id`.
@@ -170,6 +174,7 @@ Behaviour in `docs/specs/authentication.md`.
 | `POST /api/auth/login` | public | `username, password` | `{ ok: true }` + session payload of `GET /api/session` | `invalid_credentials`, `email_not_verified`, `rate_limited` |
 | `POST /api/auth/password-reset/request` | public | `email` | `{ ok: true }`, whether or not the email exists | `rate_limited` |
 | `POST /api/auth/password-reset` | public | `token, password` | `{ ok: true }` | `invalid_token`, `validation_failed` |
+| `POST /api/auth/email-change/confirm` | public | `token` | `{ ok: true }` | `invalid_token`, `validation_failed` (address taken meanwhile) |
 | `POST /api/auth/logout` | auth | | `{}` | |
 
 ### Me
@@ -179,6 +184,10 @@ Behaviour in `docs/specs/authentication.md`.
 | `GET /api/me` | auth | | `Me` | |
 | `PATCH /api/me` | auth | any of `firstName, lastName, gender, interestedIn, biography, birthDate` | `Me` | |
 | `PUT /api/me/password` | auth | `currentPassword, newPassword` | `{ ok: true }` | `wrong_password`, `validation_failed` |
+| `PUT /api/me/email` | auth | `email, currentPassword` | `{ ok: true, me: Me }` | `wrong_password`, `password_required`, `validation_failed` (address taken), `rate_limited` |
+| `DELETE /api/me/email/pending` | auth | | `Me` | |
+| `DELETE /api/me` | auth | `currentPassword` | `{ ok: true }`, session cookie cleared | `wrong_password`, `password_required` |
+| `GET /api/me/blocks` | auth | | `BlockedUser[]`, newest first, not paged | |
 | `PUT /api/me/tags` | auth | `tags: string[]` (1..10 normalised names; unknown ones are created) | `Me` | |
 | `GET /api/tags` | auth | `prefix` | `string[]`, at most 10 existing tags by usage | |
 | `POST /api/me/photos` | auth | multipart, one field `photo` | `{ ok: true, me: Me }` | `photo_limit_reached`, `invalid_image` |
@@ -188,7 +197,7 @@ Behaviour in `docs/specs/authentication.md`.
 | `PUT /api/me/location` | auth | `source: 'gps' \| 'manual', lat, lng` | `{ ok: true, me: Me }` | `geocoding_unavailable` |
 | `GET /api/photos/:id` | auth | | the image, `Content-Type` fixed, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=31536000, immutable` | |
 
-- Email change belongs to the account lifecycle (issue 30).
+- Email change, Account Deletion and the blocked users list follow `docs/specs/account-lifecycle.md`. `password_required` answers a user without a password (OAuth bonus).
 - `PUT /api/me/password` keeps the current session and deletes the others (`docs/specs/authentication.md`).
 - Location: the device position (R-PROF-07) and a manual candidate (R-PROF-08) both arrive as coordinates; the server reverse-geocodes them (Nominatim zoom 14, cached) and stores its own label, never one sent by the client. Manual search runs on submit, never per keystroke (Nominatim usage policy, `docs/research/geolocation.md`).
 - Photos: upload pipeline of issue 8; `invalid_image` covers any file the decoder rejects. Deleting the Profile Picture promotes the oldest photo (`docs/specs/database-schema.md`).
@@ -211,7 +220,8 @@ Behaviour in `docs/specs/authentication.md`.
 
 - `GET` is a pure read, refetched for presence (`docs/specs/chat-and-notifications.md`). The Profile view screen posts the Visit once when it opens (R-VIEW-02); the `visits` upsert and the unread-collapse index make a repeat harmless.
 - The user's own id answers `unavailable`; the SPA links to `/me` instead.
-- Relation routes are idempotent: repeating one changes nothing and creates no second notification. Unblocking belongs to the account lifecycle (issue 30).
+- Relation routes are idempotent: repeating one changes nothing and creates no second notification.
+- `DELETE /api/profiles/:id/block` (Unblock) is reached from Settings, so its access level is `auth`, not `complete`; it answers `{ ok: true }` even when no block exists (`docs/specs/account-lifecycle.md`).
 
 ### Activity
 

@@ -61,7 +61,7 @@ The minimum list; the agent adds what the screens need and removes nothing. Each
 
 ### Screens
 
-All 17 screens of `screens-and-navigation.md`, each in every listed state.
+All screens of `screens-and-navigation.md`, each in every listed state.
 
 ### Bonus
 
