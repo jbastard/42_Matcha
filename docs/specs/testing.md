@@ -39,7 +39,7 @@ Playwright, on Firefox and Chromium (R-GEN-08), at 375 and 1280px:
 6. Block and Fake Report: mutual invisibility.
 7. Log out.
 
-The console smoke test of `docs/specs/ui-stack.md` and the axe check run in the same suite. Each bonus adds its own journeys in its spec.
+The console smoke test of `docs/specs/ui-stack.md` and the axe check run in the same suite. The security tests of `docs/specs/security.md` run in the integration and E2E suites. Each bonus adds its own journeys in its spec.
 
 ## Zero server-side warnings
 

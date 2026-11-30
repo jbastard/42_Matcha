@@ -4,7 +4,7 @@ The photo manager upgraded with drag-and-drop, in-browser editing and reordering
 
 ## Stack
 
-- `react-easy-crop` 6.2.5 (MIT) for the crop frame, zoom and rotation, with arrow-key moves. The cropped area it reports is drawn by our own code on a canvas together with the filter.
+- `react-easy-crop` 6.2.5 (MIT) for the crop frame, zoom and rotation, with arrow-key moves. It runs with `disableAutomaticStylesInjection` and its stylesheet imported, since the CSP forbids injected styles (`docs/specs/security.md`). The cropped area it reports is drawn by our own code on a canvas together with the filter.
 - `@dnd-kit/core` 6.3.1 and `@dnd-kit/sortable` 10.0.0 (MIT) for reordering, with the `KeyboardSensor`. Not the pre-1.0 `@dnd-kit/react`.
 - Both on the dependency ledger (ADR 0001). Cropper.js is not used.
 

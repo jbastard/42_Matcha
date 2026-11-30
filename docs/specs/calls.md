@@ -42,7 +42,7 @@ Stored status: `ringing`, `active`, `ended`. An ended Call carries one outcome.
 ## ICE servers
 
 - coturn is the only ICE server, for STUN and TURN; every `RTCPeerConnection` uses `iceTransportPolicy: 'relay'` (ADR 0010).
-- `GET /api/calls/ice` returns time-limited credentials of the TURN REST scheme (`use-auth-secret`): `username` is `<expiry unix seconds>:<user id>`, `credential` is base64 HMAC-SHA1 of the username with `TURN_SECRET`. Validity 24 h, so a long Call never loses its relay. The client fetches them just before calling or accepting.
+- `GET /api/calls/ice` returns time-limited credentials of the TURN REST scheme (`use-auth-secret`): `username` is `<expiry unix seconds>:<user id>`, `credential` is base64 HMAC-SHA1 of the username with `TURN_SECRET`. Validity 24 h, so a long Call never loses its relay. The client fetches them with `with` set to the other user just before calling or accepting; the server checks the Connection or the ringing Call (`docs/specs/security.md`).
 - URLs: `turn:matcha.dishaah.fr:3478?transport=udp` and `?transport=tcp`. No TURN over TLS on 5349: its certificate lives in the Traefik volume (ADR 0009), and the TCP transport covers networks that block UDP.
 
 ## Media
@@ -89,7 +89,7 @@ Access `complete` for all. The routes extend `ApiRoutes` in a `calls` module of 
 
 | Route | Body | Success | Business codes |
 |---|---|---|---|
-| `GET /api/calls/ice` | | `{ iceServers: RTCIceServer[] }` | |
+| `GET /api/calls/ice?with=<userId>` | | `{ ok: true, iceServers: RTCIceServer[] }`, only with a Connection to that user or a `ringing` Call from them (`docs/specs/security.md`) | `not_connected`, `rate_limited` |
 | `GET /api/calls/current` | | `{ call: Call \| null }`, the viewer's `ringing` or `active` Call | |
 | `POST /api/calls` | `calleeId, kind, offer` | `{ ok: true, call: Call }` | `not_connected`, `callee_offline`, `callee_busy`, `already_in_call`, `validation_failed`, `rate_limited` |
 | `POST /api/calls/:id/accept` | `answer` | `{ ok: true, call: Call }` | `call_closed`, `not_connected` |
@@ -119,7 +119,7 @@ type Call = {
 };
 ```
 
-- `POST /api/calls` is rate limited to 10 per 10 minutes per user, with `express-rate-limit` as elsewhere.
+- `POST /api/calls` and `GET /api/calls/ice` share one limit of 10 per 10 minutes per user, with `express-rate-limit` as elsewhere. Call routes accept JSON bodies up to 32 kB.
 - A Call id unknown to the viewer answers 404 (ADR 0008: only a buggy client reaches it).
 - `POST /api/calls` takes `pg_advisory_xact_lock` on both user ids in a fixed order, then checks the Connection, that neither user has a `ringing` or `active` Call and that the callee is Online in the socket registry, then inserts, in one transaction. Accept checks the Connection again in its transaction.
 
@@ -149,7 +149,7 @@ Migration `calls` after the chat and notifications slice (`docs/specs/database-s
 ## Hosting
 
 - A `turn` service in the production `compose.yml`: `coturn/coturn` pinned to a version tag, `network_mode: host`, `mem_limit` 128 MiB, json-file logging as the other services, configuration in `deploy/turnserver.conf` shipped in the image with the secret passed from `.env`.
-- Configuration: `listening-port=3478` (UDP and TCP), `min-port=49160`, `max-port=49200` (about 20 simultaneous Calls), `use-auth-secret` with `static-auth-secret` from `TURN_SECRET`, `realm=matcha.dishaah.fr`, `external-ip` set to the VPS IPv4, `no-tls`, `no-dtls`, `no-cli`, `fingerprint`, `no-multicast-peers`, `denied-peer-ip` for every private, loopback and link-local range so the relay cannot reach the host or Docker networks, and `allowed-peer-ip` for the VPS public address, since both peers of a relay-only Call are relayed by this same server. The working set is checked by the production smoke test of the wizard.
+- Configuration: `listening-port=3478` (UDP and TCP), `min-port=49160`, `max-port=49200` (about 20 simultaneous Calls), `use-auth-secret` with `static-auth-secret` from `TURN_SECRET`, `realm=matcha.dishaah.fr`, `external-ip` set to the VPS IPv4, `no-tls`, `no-dtls`, `no-cli`, `fingerprint`, `no-multicast-peers`, `no-tcp-relay`, `user-quota=2`, `total-quota=20`, `max-bps=1000000`, `denied-peer-ip` for every private, loopback and link-local range so the relay cannot reach the host or Docker networks, and `allowed-peer-ip` for the VPS public address, since both peers of a relay-only Call are relayed by this same server. The working set is checked by the production smoke test of the wizard.
 - ufw rules (wizard): 3478/udp, 3478/tcp and 49160-49200/udp.
 - New variables: `TURN_SECRET` (secret, random 32 bytes, production and development) and `TURN_URLS` (comma-separated `turn:` URLs returned by `GET /api/calls/ice`).
 

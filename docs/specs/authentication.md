@@ -5,7 +5,7 @@ Registration, email verification, login, password reset and logout (R-AUTH-01..0
 ## Identifiers
 
 - **Username**: `[a-z0-9_]{3,20}`, stored lowercase, unique, never changes (R-PROF-03 does not list it as editable). Login uses the username only (R-AUTH-04).
-- **Email**: unique, compared case-insensitively. Changing it is specified in `docs/specs/account-lifecycle.md`.
+- **Email**: one address, format of `docs/specs/security.md`, unique, compared case-insensitively. Changing it is specified in `docs/specs/account-lifecycle.md`.
 
 ## Registration
 
@@ -89,6 +89,8 @@ Per ADR 0004, without tokens:
 | Password reset request | 3 per hour per email; 10 per hour per IP |
 | Verification resend | 3 per hour per email; 10 per hour per IP |
 | Email change request | 3 per hour per user |
+
+Limits of the other routes, key generation and forbidden options follow `docs/specs/security.md`.
 
 ## Dependencies
 

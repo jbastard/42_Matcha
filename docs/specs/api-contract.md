@@ -2,7 +2,7 @@
 
 The JSON API under `/api` and the event stream under `/ws` that the SPA uses for every screen of `docs/specs/screens-and-navigation.md`. Transport follows ADR 0002 (same origin), ADR 0004 (sessions, CSRF) and ADR 0005 (push-only WebSocket); status codes follow ADR 0008. Vocabulary follows `GLOSSARY.md`. Decided in issue 28.
 
-Bonus routes are specified by each bonus spec and follow the conventions below. Rate limits beyond those already listed and security headers belong to the security review (issue 40).
+Bonus routes are specified by each bonus spec and follow the conventions below. Security headers, rate limits, field validation, photo access and the upload pipeline follow `docs/specs/security.md`.
 
 ## Types in `shared/`
 
@@ -60,7 +60,7 @@ Every success is `200` with a JSON body: no `201`, no `204`. A mutation returns 
 | 403 | `profile_incomplete` | Route of the `complete` level called without a Complete Profile |
 | 403 | `no_profile_picture` | Crush sent without a Profile Picture (R-VIEW-03); the UI disables the button |
 | 404 | `not_found` | Unknown `/api` route, or an id that is not the user's to see (another user's conversation, a missing photo) |
-| 413 | `payload_too_large` | JSON body over 16 kB, upload over 10 MB |
+| 413 | `payload_too_large` | JSON body over 16 kB (32 kB on Call routes), upload over 10 MB |
 | 415 | `unsupported_media_type` | Wrong `Content-Type` |
 | 500 | `internal_error` | Unexpected failure; logged server-side, message generic |
 
@@ -69,7 +69,7 @@ Every success is `200` with a JSON body: no `201`, no `204`. A mutation returns 
 | `code` | Meaning |
 |---|---|
 | `validation_failed` | A rule only the server can check failed (common password, uniqueness), with `fields` |
-| `rate_limited` | Over a limit of the authentication spec or of messages; `Retry-After` header set |
+| `rate_limited` | Over a limit of `docs/specs/security.md` or of a spec it lists; `Retry-After` header set |
 | `unavailable` | The other user is missing, blocked or fake-reported either way, incompatible or incomplete; never says which |
 
 ### Pagination
@@ -195,12 +195,12 @@ Behaviour in `docs/specs/authentication.md`.
 | `PUT /api/me/profile-picture` | auth | `photoId` | `Me` | |
 | `GET /api/locations/search` | auth | `q` | `{ ok: true, candidates: { label, lat, lng }[] }`, at most 5 | `geocoding_unavailable` |
 | `PUT /api/me/location` | auth | `source: 'gps' \| 'manual', lat, lng` | `{ ok: true, me: Me }` | `geocoding_unavailable` |
-| `GET /api/photos/:id` | auth | | the image, `Content-Type` fixed, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=31536000, immutable` | |
+| `GET /api/photos/:id` | auth | | the image, `Content-Type` fixed, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=3600`; 404 after a Block or Fake Report either way (`docs/specs/security.md`) | |
 
 - Email change, Account Deletion and the blocked users list follow `docs/specs/account-lifecycle.md`. `password_required` answers a user without a password (OAuth bonus).
 - `PUT /api/me/password` keeps the current session and deletes the others (`docs/specs/authentication.md`).
 - Location: the device position (R-PROF-07) and a manual candidate (R-PROF-08) both arrive as coordinates; the server reverse-geocodes them (Nominatim zoom 14, cached) and stores its own label, never one sent by the client. Manual search runs on submit, never per keystroke (Nominatim usage policy, `docs/research/geolocation.md`).
-- Photos: upload pipeline of issue 8; `invalid_image` covers any file the decoder rejects. Deleting the Profile Picture promotes the oldest photo (`docs/specs/database-schema.md`).
+- Photos: upload pipeline of `docs/specs/security.md`; `invalid_image` covers any file the decoder rejects. Deleting the Profile Picture promotes the oldest photo (`docs/specs/database-schema.md`).
 - `GET /api/photos/:id` needs a session but checks no relation: ids are `uuidv7`, not enumerable.
 
 ### Browse
