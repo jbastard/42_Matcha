@@ -27,7 +27,9 @@ Production code, not mock-ups: the files the application will ship.
 
 ### Scaffold
 
-The repository holds no code yet. The agent creates the npm-workspaces root and the `client/` workspace only, as ADR 0002 lays it out: Vite, React, TypeScript strict, React Router (library mode), Tailwind v4, ESLint with `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y`, Playwright. No `server/`, no `shared/`, no TanStack Query, no API client, no business routes. `docs/dependencies.md` is created with the first dependency, and every dependency added gets a line of justification against the admissibility test of ADR 0001.
+The repository root is an npm-workspaces monorepo (`server/`, `client/`, `shared/`, Node 26) with the development stack and the CI workflow. `client/` holds Vite, React in `<StrictMode>`, TypeScript strict, ESLint (`client/eslint.config.js`, run with `--max-warnings 0`, `react-dom/no-dangerously-set-innerhtml` as an error) and one placeholder page with `<header>`, `<main>` and `<footer>`. Playwright, its shared zero-warning fixture and the `e2e` CI job are in place before the agent starts. `docs/dependencies.md` lists every dependency.
+
+The agent builds on this and creates no second root or workspace. It adds Tailwind v4, React Router (library mode), `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`, `@axe-core/playwright` and the rest of its stack (`docs/specs/ui-stack.md`), replaces the placeholder page, and adds the contrast script and the token lint to the `static` CI job. No TanStack Query, no API client, no business routes. Every dependency added installs without `npm warn` (`docs/specs/testing.md`) and gets a line of justification in `docs/dependencies.md` against the admissibility test of ADR 0001.
 
 ## Showcase
 
