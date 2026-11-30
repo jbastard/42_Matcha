@@ -58,6 +58,10 @@ _Avoid_: Shared interests, overlap
 A compatible profile proposed to a user, ranked first by how close it is, then by common tags and popularity score.
 _Avoid_: Match, recommendation
 
+**Criteria**:
+The conditions a user sets to narrow a list of profiles: age range, maximum distance, popularity score range and interest tags.
+_Avoid_: Filters, query
+
 **Popularity Score**:
 A public number from 0 to 100 measuring how much interest other users currently show in a user.
 _Avoid_: Fame rating, rank, karma
