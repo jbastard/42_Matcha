@@ -1,6 +1,6 @@
-export type LogLevel = 'info' | 'warn' | 'error';
+type LogLevel = 'info' | 'warn' | 'error';
 
-export type LogFields = Record<string, unknown>;
+type LogFields = Record<string, unknown>;
 
 export type Logger = Record<LogLevel, (msg: string, fields?: LogFields) => void>;
 

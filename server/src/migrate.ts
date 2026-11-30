@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Db } from './db.ts';
 import type { Logger } from './logger.ts';
 
-export const MIGRATIONS_DIR = join(import.meta.dirname, '../migrations');
+const MIGRATIONS_DIR = join(import.meta.dirname, '../migrations');
 
 const MIGRATION_FILE = /^(\d{4})_[a-z0-9_]+\.sql$/;
 

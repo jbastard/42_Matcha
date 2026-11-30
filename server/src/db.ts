@@ -37,16 +37,25 @@ export function createDb(connectionString: string, logger: Logger): Db {
     ...queries(pool),
     async transaction(work) {
       const client = await pool.connect();
+      const onError = (error: Error) => logger.error('Database client failed', { error: error.message });
+      client.on('error', onError);
+      let broken: Error | undefined;
       try {
         await client.query('BEGIN');
         const result = await work(queries(client));
         await client.query('COMMIT');
         return result;
       } catch (error) {
-        await client.query('ROLLBACK');
+        try {
+          await client.query('ROLLBACK');
+        } catch (rollbackError) {
+          broken = rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));
+          logger.error('Rollback failed', { error: broken.message });
+        }
         throw error;
       } finally {
-        client.release();
+        client.off('error', onError);
+        client.release(broken);
       }
     },
     end: () => pool.end(),

@@ -7,10 +7,14 @@ import { silentLogger, startApp, type TestApp } from '../test/app.ts';
 const CONTENT_SECURITY_POLICY =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self'; media-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
+const PERMISSIONS_POLICY =
+  'camera=(self), microphone=(self), geolocation=(self), accelerometer=(), bluetooth=(), display-capture=(), gyroscope=(), hid=(), idle-detection=(), magnetometer=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()';
+
 const SECURITY_HEADERS = {
   'strict-transport-security': 'max-age=31536000',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': PERMISSIONS_POLICY,
 };
 
 function directives(policy: string | null): string[] {
@@ -110,15 +114,12 @@ describe('app', () => {
         for (const [header, value] of Object.entries(SECURITY_HEADERS)) {
           assert.equal(response.headers.get(header), value, header);
         }
-        const permissions = (response.headers.get('permissions-policy') ?? '').split(', ');
-        assert.deepEqual(permissions.slice(0, 3), ['camera=(self)', 'microphone=(self)', 'geolocation=(self)']);
-        for (const feature of permissions.slice(3)) assert.match(feature, /^[a-z-]+=\(\)$/);
       });
     }
 
     it('sets no security header outside production', async () => {
       const response = await fetch(`${app.url}/`);
-      for (const header of [...Object.keys(SECURITY_HEADERS), 'content-security-policy', 'permissions-policy']) {
+      for (const header of [...Object.keys(SECURITY_HEADERS), 'content-security-policy']) {
         assert.equal(response.headers.get(header), null, header);
       }
     });

@@ -1,5 +1,5 @@
 import compression from 'compression';
-import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
+import express, { type ErrorRequestHandler, type Request, type RequestHandler } from 'express';
 import helmet from 'helmet';
 import type { ApiError, HealthResponse } from '@matcha/shared/api.ts';
 import type { Config } from './config.ts';
@@ -72,6 +72,10 @@ function apiError(code: string, message: string): { error: ApiError } {
   return { error: { code, message } };
 }
 
+function requestPath(req: Request): string {
+  return req.originalUrl.split('?')[0];
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -97,7 +101,7 @@ export function createApp({ config, db, logger, version, clientDir }: AppDeps): 
 
   const logRequest: RequestHandler = (req, res, next) => {
     res.on('finish', () => {
-      logger.info('Request', { method: req.method, path: req.originalUrl.split('?')[0], status: res.statusCode });
+      logger.info('Request', { method: req.method, path: requestPath(req), status: res.statusCode });
     });
     next();
   };
@@ -133,7 +137,7 @@ export function createApp({ config, db, logger, version, clientDir }: AppDeps): 
   const handleError: ErrorRequestHandler = (error, req, res, next) => {
     logger.error('Unhandled error', {
       method: req.method,
-      path: req.originalUrl.split('?')[0],
+      path: requestPath(req),
       error: error instanceof Error ? (error.stack ?? error.message) : String(error),
     });
     if (res.headersSent) {
