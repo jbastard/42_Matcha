@@ -21,7 +21,6 @@ const PERMISSIONS_POLICY = [
   'microphone=(self)',
   'geolocation=(self)',
   'accelerometer=()',
-  'bluetooth=()',
   'display-capture=()',
   'gyroscope=()',
   'hid=()',
