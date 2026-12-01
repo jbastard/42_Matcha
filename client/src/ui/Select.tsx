@@ -39,7 +39,7 @@ export function Select({ label, hint, error, value, onChange, options, disabled,
                   <RadixSelect.Item
                     key={option.value}
                     value={option.value}
-                    className="flex min-h-touch cursor-pointer items-center justify-between gap-xs rounded-chip px-xs outline-none select-none data-highlighted:bg-primary-subtle data-highlighted:text-on-primary-subtle md:min-h-touch-compact md:py-3xs"
+                    className="flex touch-target cursor-pointer items-center justify-between gap-xs rounded-chip px-xs outline-none select-none data-highlighted:bg-primary-subtle data-highlighted:text-on-primary-subtle"
                   >
                     <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
                     <RadixSelect.ItemIndicator>

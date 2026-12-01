@@ -129,7 +129,7 @@ export function TagInput({
                 add(option);
               }}
               className={clsx(
-                'flex min-h-touch cursor-pointer items-center rounded-chip px-xs md:min-h-touch-compact md:py-3xs',
+                'flex touch-target cursor-pointer items-center rounded-chip px-xs',
                 index === active && 'bg-primary-subtle text-on-primary-subtle',
               )}
             >

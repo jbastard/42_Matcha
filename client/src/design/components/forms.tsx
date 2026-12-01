@@ -22,7 +22,7 @@ function TextFieldExample(props: { label: string; initial: string; hint?: string
 
 export function TextFieldPage() {
   return (
-    <ShowcasePage slug="text-field">
+    <ShowcasePage slug="textfield">
       <Specimen title="States" layout="column">
         <TextFieldExample label="Username" initial="" hint="Letters, numbers, dots and underscores." />
         <TextFieldExample label="First name" initial="Lea" />
@@ -40,7 +40,7 @@ function TextAreaExample({ initial, error }: { initial: string; error?: string }
 
 export function TextAreaPage() {
   return (
-    <ShowcasePage slug="text-area">
+    <ShowcasePage slug="textarea">
       <Specimen title="With a counter" layout="column">
         <TextAreaExample initial="Sailor in summer, jazz in winter. Looking for someone to share long walks on the pebble beach." />
         <TextAreaExample initial="" error="Tell us a little about yourself." />

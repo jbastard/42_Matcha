@@ -2,23 +2,23 @@ import * as RadixAvatar from '@radix-ui/react-avatar';
 import clsx from 'clsx';
 import { initials } from './format.ts';
 
-export type AvatarSize = 'sm' | 'md' | 'lg';
+export type ProfilePictureSize = 'sm' | 'md' | 'lg';
 
-const SIZES: Record<AvatarSize, string> = {
-  sm: 'size-avatar-sm text-caption',
-  md: 'size-avatar text-small',
-  lg: 'size-avatar-lg text-heading',
+const SIZES: Record<ProfilePictureSize, string> = {
+  sm: 'size-picture-sm text-caption',
+  md: 'size-picture text-small',
+  lg: 'size-picture-lg text-heading',
 };
 
-type AvatarProps = {
+type ProfilePictureProps = {
   name: string;
   src: string | null;
-  size?: AvatarSize;
+  size?: ProfilePictureSize;
   online?: boolean;
   decorative?: boolean;
 };
 
-export function Avatar({ name, src, size = 'md', online = false, decorative = false }: AvatarProps) {
+export function ProfilePicture({ name, src, size = 'md', online = false, decorative = false }: ProfilePictureProps) {
   return (
     <span className="relative inline-flex shrink-0">
       <RadixAvatar.Root

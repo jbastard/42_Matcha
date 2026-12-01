@@ -54,7 +54,7 @@ export function Toast({
         <RadixToast.Action
           altText={action.altText}
           onClick={action.onClick}
-          className="min-h-touch rounded-pill px-xs font-label text-primary hover:bg-primary-subtle md:min-h-touch-compact"
+          className="touch-target rounded-pill px-xs font-label text-primary hover:bg-primary-subtle"
         >
           {action.label}
         </RadixToast.Action>

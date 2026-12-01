@@ -32,7 +32,7 @@ import {
   TooltipPage,
 } from './components/overlays.tsx';
 import {
-  AvatarPage,
+  ProfilePicturePage,
   PhotoCarouselPage,
   PhotoManagerPage,
   PopularityScorePage,
@@ -46,10 +46,10 @@ import { EmptyStatePage, ErrorStatePage, InlineAlertPage, SkeletonPage } from '.
 export const COMPONENT_PAGES: Record<string, ComponentType> = {
   button: ButtonPage,
   'icon-button': IconButtonPage,
-  'text-link': TextLinkPage,
+  link: TextLinkPage,
   badge: BadgePage,
-  'text-field': TextFieldPage,
-  'text-area': TextAreaPage,
+  textfield: TextFieldPage,
+  textarea: TextAreaPage,
   'password-field': PasswordFieldPage,
   'date-field': DateFieldPage,
   select: SelectPage,
@@ -60,7 +60,7 @@ export const COMPONENT_PAGES: Record<string, ComponentType> = {
   'tag-input': TagInputPage,
   slider: SliderPage,
   'form-error-banner': FormErrorBannerPage,
-  avatar: AvatarPage,
+  'profile-picture': ProfilePicturePage,
   'profile-card': ProfileCardPage,
   'photo-carousel': PhotoCarouselPage,
   'photo-manager': PhotoManagerPage,
@@ -85,6 +85,6 @@ export const COMPONENT_PAGES: Record<string, ComponentType> = {
   skeleton: SkeletonPage,
   'empty-state': EmptyStatePage,
   'error-state': ErrorStatePage,
-  'inline-alert': InlineAlertPage,
+  alert: InlineAlertPage,
   brand: BrandPage,
 };

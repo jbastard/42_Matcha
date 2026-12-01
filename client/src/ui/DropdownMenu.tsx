@@ -25,7 +25,7 @@ export function DropdownMenu({ trigger, items, defaultOpen, align = 'end' }: Dro
             key={label}
             onSelect={onSelect}
             className={clsx(
-              'flex min-h-touch cursor-pointer items-center gap-xs rounded-chip px-xs outline-none select-none md:min-h-touch-compact md:py-3xs',
+              'flex touch-target cursor-pointer items-center gap-xs rounded-chip px-xs outline-none select-none',
               tone === 'danger'
                 ? 'text-danger data-highlighted:bg-danger-subtle data-highlighted:text-on-danger-subtle'
                 : 'data-highlighted:bg-primary-subtle data-highlighted:text-on-primary-subtle',

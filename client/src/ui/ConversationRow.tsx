@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { Link } from 'react-router';
-import { Avatar } from './Avatar.tsx';
+import { ProfilePicture } from './ProfilePicture.tsx';
 import { relativeTime } from './format.ts';
 import type { ConversationSummary } from './types.ts';
 
@@ -8,7 +8,7 @@ export function ConversationRow({ conversation, to, now }: { conversation: Conve
   const { other, lastMessage, unread } = conversation;
   return (
     <Link to={to} className="group flex items-center gap-xs rounded-card p-2xs hover:bg-surface-muted">
-      <Avatar name={other.username} src={other.profilePictureUrl} online={other.online} decorative />
+      <ProfilePicture name={other.username} src={other.profilePictureUrl} online={other.online} decorative />
       <div className="flex min-w-none grow flex-col">
         <p className="flex items-baseline justify-between gap-xs">
           <span className={clsx('truncate group-hover:underline', unread ? 'font-strong' : 'font-label')}>

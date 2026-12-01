@@ -1,8 +1,9 @@
 import clsx from 'clsx';
-import { Heart, HeartHandshake, LoaderCircle } from 'lucide-react';
+import { Heart, HeartHandshake } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from './Button.tsx';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
+import { RelationStatus } from './RelationStatus.tsx';
 import { TextLink } from './TextLink.tsx';
 import type { Relation } from './types.ts';
 
@@ -15,9 +16,6 @@ type CrushButtonProps = {
   pending?: boolean;
   uncrushOpen?: boolean;
 };
-
-const ACCENT =
-  'inline-flex min-h-touch items-center justify-center gap-2xs rounded-pill bg-accent px-md font-label text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60';
 
 export function CrushButton({
   name,
@@ -39,10 +37,7 @@ export function CrushButton({
   if (relation.connected) {
     return (
       <div className="flex flex-wrap items-center gap-xs">
-        <p className="inline-flex min-h-touch items-center gap-2xs rounded-pill bg-accent-subtle px-md font-label text-on-accent-subtle">
-          <HeartHandshake aria-hidden="true" className="size-icon" />
-          Connected
-        </p>
+        <RelationStatus icon={<HeartHandshake aria-hidden="true" className="size-icon" />}>Connected</RelationStatus>
         <ConfirmDialog
           title={`Uncrush ${name}?`}
           description={`You and ${name} won't be connected anymore, and your conversation closes. It comes back if you connect again.`}
@@ -63,14 +58,17 @@ export function CrushButton({
   if (relation.crushedByMe) {
     return (
       <div className="flex flex-wrap items-center gap-xs">
-        <p className="inline-flex min-h-touch items-center gap-2xs rounded-pill bg-accent-subtle px-md font-label text-on-accent-subtle">
-          <Heart
-            key={pops}
-            aria-hidden="true"
-            className={clsx('size-icon fill-current', pops > 0 && 'motion-safe:animate-crush')}
-          />
+        <RelationStatus
+          icon={
+            <Heart
+              key={pops}
+              aria-hidden="true"
+              className={clsx('size-icon fill-current', pops > 0 && 'motion-safe:animate-crush')}
+            />
+          }
+        >
           Crush sent
-        </p>
+        </RelationStatus>
         <Button variant="ghost" size="sm" loading={pending} onClick={onUncrush}>
           Uncrush
         </Button>
@@ -81,10 +79,9 @@ export function CrushButton({
   if (!hasProfilePicture) {
     return (
       <div className="flex flex-col items-start gap-2xs">
-        <button type="button" disabled aria-describedby={noteId} className={ACCENT}>
-          <Heart aria-hidden="true" className="size-icon" />
+        <Button variant="accent" icon={Heart} disabled aria-describedby={noteId}>
           Crush
-        </button>
+        </Button>
         <p id={noteId} className="text-small text-text-muted">
           Add a Profile Picture to send a crush. <TextLink to="/me">Add one</TextLink>
         </p>
@@ -99,21 +96,15 @@ export function CrushButton({
           {name} has a crush on you.
         </p>
       )}
-      <button
-        type="button"
+      <Button
+        variant="accent"
+        icon={Heart}
+        loading={pending}
         onClick={crush}
-        disabled={pending}
-        aria-busy={pending || undefined}
         aria-describedby={relation.crushedMe ? noteId : undefined}
-        className={ACCENT}
       >
-        {pending ? (
-          <LoaderCircle aria-hidden="true" className="size-icon motion-safe:animate-spin" />
-        ) : (
-          <Heart aria-hidden="true" className="size-icon" />
-        )}
         {relation.crushedMe ? 'Crush back' : 'Crush'}
-      </button>
+      </Button>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { Ban, Bell, Flag, Ellipsis, Pencil } from 'lucide-react';
 import { HUGO, LEA, NOTIFICATIONS, NOW, minutesAgo } from '../../fixtures/people.ts';
-import { Avatar } from '../../ui/Avatar.tsx';
+import { ProfilePicture } from '../../ui/ProfilePicture.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { Dialog, DialogClose } from '../../ui/Dialog.tsx';
@@ -135,7 +135,7 @@ export function ToastPage() {
         tone="romance"
         defaultOpen
         title={`It's mutual! You can now chat with ${LEA.firstName}.`}
-        leading={<Avatar name={LEA.firstName} src={LEA.profilePictureUrl} size="sm" decorative />}
+        leading={<ProfilePicture name={LEA.firstName} src={LEA.profilePictureUrl} size="sm" decorative />}
         action={{ label: 'Chat', altText: `Open your conversation with ${LEA.firstName}`, onClick: noop }}
       />
       <Toast defaultOpen title="Your account is deleted." description="Thanks for the time you spent on Matcha." />

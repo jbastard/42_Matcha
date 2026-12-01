@@ -89,21 +89,11 @@ function utilityContent(file: string, source: string): string {
     .join('\n');
 }
 
-function isLoneWordOutsideClasses(content: string, candidate: string, position: number): boolean {
-  const lineStart = content.lastIndexOf('\n', position - 1) + 1;
-  const lineEnd = content.indexOf('\n', position);
-  const line = content.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
-  const column = position - lineStart;
-  const quote = line[column - 1];
-  const lone = ['"', "'", '`'].includes(quote) && line[column + candidate.length] === quote;
-  return lone && !/class|clsx/i.test(line);
-}
-
 function unbackedUtilities(file: string, source: string, isUnbacked: Context['isUnbacked']): Violation[] {
   const content = utilityContent(file, source);
   return new Scanner({})
     .getCandidatesWithPositions({ content, extension: extname(file).slice(1) })
-    .filter(({ candidate, position }) => isUnbacked(candidate) && !isLoneWordOutsideClasses(content, candidate, position))
+    .filter(({ candidate }) => isUnbacked(candidate))
     .map(({ candidate, position }) => ({
       file,
       line: lineAt(content, position),

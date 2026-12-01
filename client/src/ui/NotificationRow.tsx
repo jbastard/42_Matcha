@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { Link } from 'react-router';
-import { Avatar } from './Avatar.tsx';
+import { ProfilePicture } from './ProfilePicture.tsx';
 import { relativeTime } from './format.ts';
 import type { NotificationData, NotificationType } from './types.ts';
 
@@ -19,7 +19,7 @@ export function NotificationRow({ notification, to, now }: { notification: Notif
       to={to}
       className={clsx('group flex items-start gap-xs rounded-card p-2xs hover:bg-surface-muted', !read && 'bg-primary-subtle')}
     >
-      <Avatar name={actor.username} src={actor.profilePictureUrl} decorative />
+      <ProfilePicture name={actor.username} src={actor.profilePictureUrl} decorative />
       <div className="flex grow flex-col">
         <p className={clsx('group-hover:underline', read ? 'text-text' : 'font-label text-on-primary-subtle')}>
           {NOTIFICATION_TEXT[type](actor.username)}

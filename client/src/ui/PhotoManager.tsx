@@ -71,7 +71,7 @@ export function PhotoManager({
               htmlFor={inputId}
               className="flex aspect-portrait cursor-pointer flex-col items-center justify-center gap-2xs rounded-card border-2 border-dashed border-border-strong bg-surface p-xs text-center text-text-muted hover:border-primary hover:text-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
             >
-              <ImagePlus aria-hidden="true" className="size-avatar-sm" />
+              <ImagePlus aria-hidden="true" className="size-icon-xl" />
               <span className="font-label">{uploading ? 'Uploading...' : 'Add a photo'}</span>
               <span className="text-caption">JPEG, PNG or WebP</span>
             </label>

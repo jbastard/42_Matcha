@@ -30,7 +30,7 @@ export function Switch({ label, checked, onChange, hint, disabled }: SwitchProps
         onCheckedChange={onChange}
         disabled={disabled}
         aria-describedby={hint ? hintId : undefined}
-        className="relative inline-flex h-icon-lg w-avatar-sm shrink-0 items-center rounded-pill border border-border-strong bg-surface-muted p-4xs transition-colors aria-checked:border-primary aria-checked:bg-primary disabled:opacity-60"
+        className="relative inline-flex h-icon-lg w-switch shrink-0 items-center rounded-pill border border-border-strong bg-surface-muted p-4xs transition-colors aria-checked:border-primary aria-checked:bg-primary disabled:opacity-60"
       >
         <RadixSwitch.Thumb className="block size-icon-sm rounded-circle bg-text-muted shadow-card transition-transform aria-checked:translate-x-2xs aria-checked:bg-on-primary" />
       </RadixSwitch.Root>

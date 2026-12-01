@@ -81,7 +81,7 @@ export function ErrorStatePage() {
 
 export function InlineAlertPage() {
   return (
-    <ShowcasePage slug="inline-alert">
+    <ShowcasePage slug="alert">
       <Specimen title="Tones" layout="column">
         <OnboardingGate />
         <InlineAlert tone="info">We sent a link to lea@example.com. Open it to confirm your new address.</InlineAlert>

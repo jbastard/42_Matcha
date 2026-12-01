@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { Bell, LogOut, MessageCircle, Settings } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
-import { Avatar } from '../Avatar.tsx';
+import { ProfilePicture } from '../ProfilePicture.tsx';
 import { Badge } from '../Badge.tsx';
 import { Button, ButtonLink } from '../Button.tsx';
 import { IconButton, IconLink } from '../IconButton.tsx';
@@ -116,7 +116,7 @@ export function Header({
                   to="/me"
                   className="inline-flex size-touch items-center justify-center rounded-pill hover:bg-surface-muted"
                 >
-                  <Avatar name={visitor.user.username} src={visitor.user.profilePictureUrl} size="sm" decorative />
+                  <ProfilePicture name={visitor.user.username} src={visitor.user.profilePictureUrl} size="sm" decorative />
                   <span className="sr-only">My profile</span>
                 </Link>
                 <IconLink to="/settings" icon={Settings} label="Settings" />

@@ -237,9 +237,13 @@
   --spacing-badge: var(--space-5);
   --spacing-thumb: var(--space-5);
   --spacing-track: var(--space-1);
-  --spacing-avatar-sm: var(--space-8);
-  --spacing-avatar: var(--space-10);
-  --spacing-avatar-lg: var(--space-24);
+  --spacing-icon-xl: var(--space-8);
+  --spacing-icon-disc: var(--space-10);
+  --spacing-emblem: var(--space-24);
+  --spacing-switch: var(--space-8);
+  --spacing-picture-sm: var(--space-8);
+  --spacing-picture: var(--space-10);
+  --spacing-picture-lg: var(--space-24);
   --spacing-tabbar: var(--space-16);
 
   --container-popover: var(--width-20rem);

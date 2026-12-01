@@ -6,7 +6,7 @@ type ErrorStateProps = { message: string; onRetry: () => void; retrying?: boolea
 export function ErrorState({ message, onRetry, retrying = false }: ErrorStateProps) {
   return (
     <div role="alert" className="flex flex-col items-center gap-sm px-sm py-xl text-center">
-      <CircleExclamationPoint aria-hidden="true" className="size-avatar-sm text-danger" />
+      <CircleExclamationPoint aria-hidden="true" className="size-icon-xl text-danger" />
       <p className="max-w-prose text-lead">{message}</p>
       <Button variant="secondary" icon={RefreshCw} loading={retrying} onClick={onRetry}>
         Try again

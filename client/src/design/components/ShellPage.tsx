@@ -1,8 +1,7 @@
 import clsx from 'clsx';
 import { Link } from 'react-router';
 import { LEA, ME, NOTIFICATIONS, NOW } from '../../fixtures/people.ts';
-import { Avatar } from '../../ui/Avatar.tsx';
-import { OnboardingGate } from '../../ui/OnboardingGate.tsx';
+import { ProfilePicture } from '../../ui/ProfilePicture.tsx';
 import { AppShell } from '../../ui/shell/AppShell.tsx';
 import type { Visitor } from '../../ui/shell/visitor.ts';
 import { textLinkClasses } from '../../ui/TextLink.tsx';
@@ -31,6 +30,7 @@ export function ShellPage() {
       notifications={NOTIFICATIONS}
       notificationsOpen={state === 'notifications-open' && isWide()}
       now={NOW}
+      onboardingGate={state === 'onboarding-gate'}
       toasts={
         state === 'toast' && (
           <Toast
@@ -38,7 +38,7 @@ export function ShellPage() {
             defaultOpen
             duration={Number.POSITIVE_INFINITY}
             title={`It's mutual! You can now chat with ${LEA.firstName}.`}
-            leading={<Avatar name={LEA.firstName} src={LEA.profilePictureUrl} size="sm" decorative />}
+            leading={<ProfilePicture name={LEA.firstName} src={LEA.profilePictureUrl} size="sm" decorative />}
             action={{ label: 'Chat', altText: `Open your conversation with ${LEA.firstName}`, onClick: () => {} }}
           />
         )
@@ -63,8 +63,7 @@ export function ShellPage() {
             ))}
           </nav>
         </div>
-        {state === 'onboarding-gate' && <OnboardingGate />}
-        <div className="flex min-h-avatar-lg items-center justify-center rounded-card border-2 border-dashed border-border-strong p-md text-center text-text-muted">
+        <div className="flex items-center justify-center rounded-card border-2 border-dashed border-border-strong px-md py-xl text-center text-text-muted">
           The screen renders here.
         </div>
       </div>

@@ -85,7 +85,7 @@ export function IconButtonPage() {
 
 export function TextLinkPage() {
   return (
-    <ShowcasePage slug="text-link">
+    <ShowcasePage slug="link">
       <Specimen title="Inline">
         <p className="max-w-prose">
           Forgot your password? <TextLink to="/forgot-password">Reset it</TextLink> and you are back in a minute.

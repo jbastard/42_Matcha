@@ -67,12 +67,12 @@ export function ConnectionBannerPage() {
 }
 
 export function SafetyActionsPage() {
-  const state = useShowcaseState('block-open');
+  const state = useShowcaseState('block');
   return (
     <ShowcasePage slug="safety-actions">
       <Specimen title="On Profile view">
-        <BlockAction name={LEA.firstName} onConfirm={noop} defaultOpen={state === 'block-open'} />
-        <FakeReportAction name={LEA.firstName} onConfirm={noop} defaultOpen={state === 'report-open'} />
+        <BlockAction name={LEA.firstName} onConfirm={noop} defaultOpen={state === 'block'} />
+        <FakeReportAction name={LEA.firstName} onConfirm={noop} defaultOpen={state === 'report'} />
       </Specimen>
     </ShowcasePage>
   );

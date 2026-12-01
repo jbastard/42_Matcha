@@ -2,8 +2,11 @@ import { Wordmark } from '../../ui/Wordmark.tsx';
 import { ShowcasePage, Specimen } from '../ShowcasePage.tsx';
 
 const ICONS = [
-  { src: '/favicon.ico', label: 'favicon.ico, 16, 32 and 48 px', className: 'size-avatar-sm' },
-  { src: '/apple-touch-icon.png', label: 'apple-touch-icon.png, 180 px', className: 'size-avatar-lg' },
+  { src: '/favicon.ico', label: 'favicon.ico, 16, 32 and 48 px', className: 'size-icon-xl' },
+  { src: '/favicon.svg', label: 'favicon.svg, any size', className: 'size-icon-xl' },
+  { src: '/apple-touch-icon.png', label: 'apple-touch-icon.png, 180 px', className: 'size-emblem' },
+  { src: '/icon-192.png', label: 'icon-192.png, web manifest', className: 'size-emblem' },
+  { src: '/icon-512.png', label: 'icon-512.png, web manifest', className: 'size-emblem' },
 ];
 
 export function BrandPage() {

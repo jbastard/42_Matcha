@@ -27,7 +27,7 @@ export function ProfileCardSkeleton() {
 export function ListRowSkeleton() {
   return (
     <div className="flex items-center gap-xs py-2xs">
-      <Skeleton className="size-avatar shrink-0 rounded-circle" />
+      <Skeleton className="size-picture shrink-0 rounded-circle" />
       <div className="flex grow flex-col gap-3xs">
         <Skeleton className="h-sm w-1/3" />
         <Skeleton className="h-xs w-2/3" />

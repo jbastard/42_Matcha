@@ -12,7 +12,7 @@ type CheckboxProps = {
 export function Checkbox({ label, checked, onChange, disabled }: CheckboxProps) {
   const id = useId();
   return (
-    <div className="flex min-h-touch items-center gap-xs md:min-h-touch-compact">
+    <div className="flex touch-target items-center gap-xs">
       <RadixCheckbox.Root
         id={id}
         checked={checked}

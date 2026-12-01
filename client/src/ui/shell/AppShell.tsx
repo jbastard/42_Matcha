@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
+import { OnboardingGate } from '../OnboardingGate.tsx';
 import { ToastProvider, ToastViewport } from '../Toast.tsx';
 import { TooltipProvider } from '../Tooltip.tsx';
 import type { NotificationData } from '../types.ts';
@@ -17,6 +18,7 @@ type AppShellProps = {
   notificationsOpen?: boolean;
   now?: Date;
   toasts?: ReactNode;
+  onboardingGate?: boolean;
   children: ReactNode;
 };
 
@@ -29,6 +31,7 @@ export function AppShell({
   notificationsOpen,
   now,
   toasts,
+  onboardingGate = false,
   children,
 }: AppShellProps) {
   const complete = visitor.state === 'complete';
@@ -52,6 +55,11 @@ export function AppShell({
             now={now}
           />
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-content flex-1 px-sm py-md md:py-xl">
+            {onboardingGate && (
+              <div className="mb-md">
+                <OnboardingGate />
+              </div>
+            )}
             {children}
           </main>
           <Footer />

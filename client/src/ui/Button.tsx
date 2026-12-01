@@ -1,9 +1,10 @@
 import clsx from 'clsx';
-import { LoaderCircle, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Link, type LinkProps } from 'react-router';
+import { busyProps, ControlIcon, DISABLED_CLASSES, linkClassName } from './control.tsx';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'neutral';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'neutral' | 'accent';
 export type ButtonSize = 'md' | 'sm';
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -12,17 +13,18 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ghost: 'text-primary hover:bg-primary-subtle',
   danger: 'bg-danger text-on-danger hover:bg-danger-hover',
   neutral: 'border border-border bg-surface-muted text-text hover:bg-surface',
+  accent: 'bg-accent text-on-accent hover:bg-accent-hover',
 };
 
 const SIZES: Record<ButtonSize, string> = {
   md: 'min-h-touch px-md text-body',
-  sm: 'min-h-touch px-sm text-small md:min-h-touch-compact md:py-3xs',
+  sm: 'touch-target px-sm text-small',
 };
 
 export function buttonClasses(variant: ButtonVariant = 'primary', size: ButtonSize = 'md', className?: string): string {
   return clsx(
     'inline-flex shrink-0 items-center justify-center gap-2xs rounded-pill font-label transition-colors',
-    'disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60',
+    DISABLED_CLASSES,
     VARIANTS[variant],
     SIZES[size],
     className,
@@ -41,24 +43,24 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
 export function Button({
   variant,
   size,
-  icon: Icon,
+  icon,
   loading = false,
   disabled,
   type = 'button',
   className,
   children,
+  ref,
   ...props
 }: ButtonProps) {
-  const Leading = loading ? LoaderCircle : Icon;
   return (
     <button
+      ref={ref}
       type={type}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
+      {...busyProps(loading, disabled)}
       className={buttonClasses(variant, size, className)}
       {...props}
     >
-      {Leading && <Leading className={clsx('size-icon shrink-0', loading && 'motion-safe:animate-spin')} />}
+      <ControlIcon icon={icon} loading={loading} className="size-icon shrink-0" />
       {children}
     </button>
   );
@@ -66,10 +68,10 @@ export function Button({
 
 type ButtonLinkProps = LinkProps & { variant?: ButtonVariant; size?: ButtonSize; icon?: LucideIcon };
 
-export function ButtonLink({ variant, size, icon: Icon, className, children, ...props }: ButtonLinkProps) {
+export function ButtonLink({ variant, size, icon, className, children, ...props }: ButtonLinkProps) {
   return (
-    <Link className={buttonClasses(variant, size, typeof className === 'string' ? className : undefined)} {...props}>
-      {Icon && <Icon className="size-icon shrink-0" />}
+    <Link className={buttonClasses(variant, size, linkClassName(className))} {...props}>
+      <ControlIcon icon={icon} className="size-icon shrink-0" />
       {children}
     </Link>
   );

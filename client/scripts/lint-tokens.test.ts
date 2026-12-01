@@ -86,9 +86,12 @@ test('in CSS, only @apply is read for utilities, not property names', () => {
   ]);
 });
 
-test('a lone word in a string is a class only on a line about classes', () => {
-  assert.deepEqual(rulesOf("const slug = 'text-link';\n<p className=\"text-link\" />\nconst a = clsx('text-link');"), [
-    'utility with no token',
+test('arbitrary values and unbacked utilities fail in variant maps', () => {
+  assert.deepEqual(rulesOf("const VARIANTS = {\n  primary: 'bg-[#fff]',\n  sm: 'p-[13px]',\n  md: 'p-4',\n};"), [
+    'literal colour',
+    'arbitrary Tailwind value',
+    'literal size',
+    'arbitrary Tailwind value',
     'utility with no token',
   ]);
 });

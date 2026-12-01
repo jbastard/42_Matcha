@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AMARA, KARIM, LEA, LEA_PHOTOS, MY_PHOTOS, NOOR, PHOTOS, PROFILES, TOM, minutesAgo } from '../../fixtures/people.ts';
-import { Avatar } from '../../ui/Avatar.tsx';
+import { ProfilePicture } from '../../ui/ProfilePicture.tsx';
 import { PhotoCarousel } from '../../ui/PhotoCarousel.tsx';
 import { PhotoManager } from '../../ui/PhotoManager.tsx';
 import { PopularityScore } from '../../ui/PopularityScore.tsx';
@@ -10,15 +10,15 @@ import { TagChip } from '../../ui/TagChip.tsx';
 import type { Photo } from '../../ui/types.ts';
 import { ShowcasePage, Specimen, useShowcaseState } from '../ShowcasePage.tsx';
 
-export function AvatarPage() {
+export function ProfilePicturePage() {
   return (
-    <ShowcasePage slug="avatar">
+    <ShowcasePage slug="profile-picture">
       {(['sm', 'md', 'lg'] as const).map((size) => (
         <Specimen key={size} title={`Size ${size}`} className="items-center">
-          <Avatar name={LEA.firstName} src={LEA.profilePictureUrl} size={size} />
-          <Avatar name={KARIM.firstName} src={KARIM.profilePictureUrl} size={size} online />
-          <Avatar name="Tom Leroy" src={null} size={size} />
-          <Avatar name="Tom Leroy" src={null} size={size} online />
+          <ProfilePicture name={LEA.firstName} src={LEA.profilePictureUrl} size={size} />
+          <ProfilePicture name={KARIM.firstName} src={KARIM.profilePictureUrl} size={size} online />
+          <ProfilePicture name="Tom Leroy" src={null} size={size} />
+          <ProfilePicture name="Tom Leroy" src={null} size={size} online />
         </Specimen>
       ))}
     </ShowcasePage>

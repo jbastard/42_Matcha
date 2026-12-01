@@ -7,7 +7,7 @@ export function ConnectionBanner({ name, conversationTo }: { name: string; conve
       role="status"
       className="flex flex-col gap-sm rounded-card border border-accent bg-accent-subtle p-sm text-on-accent-subtle motion-safe:animate-connection md:flex-row md:items-center"
     >
-      <span className="flex size-avatar shrink-0 items-center justify-center rounded-circle bg-accent text-on-accent">
+      <span className="flex size-icon-disc shrink-0 items-center justify-center rounded-circle bg-accent text-on-accent">
         <HeartHandshake aria-hidden="true" className="size-icon-lg motion-safe:animate-crush" />
       </span>
       <p className="grow text-lead">
