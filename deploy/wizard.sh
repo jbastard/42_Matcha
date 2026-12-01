@@ -191,13 +191,7 @@ finish() {
   printf '\n'
 }
 
-# ──────────────────────────────────────────────────────────────────────────
-# STAGES: author this section. One stage() per step the human takes.
-# Replace the example below. Set TOTAL_STAGES to match the stages you write.
-# Keep every stage inside run_wizard and the last line as is: bash then parses
-# the whole file before the first prompt, so an edit mid-run can't break it.
-# ──────────────────────────────────────────────────────────────────────────
-
+# STAGES
 
 readonly REPO="jbastard/42_Matcha"
 readonly DOMAIN="matcha.dishaah.fr"
@@ -212,30 +206,61 @@ readonly DEPLOY_USER="matcha"
 readonly DEPLOY_KEY_COMMENT="matcha-ci-deploy"
 readonly BACKUP_KEY_COMMENT="matcha-backup-pull"
 readonly DEPLOY_SECRETS=(DEPLOY_SSH_KEY DEPLOY_HOST DEPLOY_USER DEPLOY_KNOWN_HOSTS)
+readonly DEVELOPMENT_VALUE_KEYS=(SMTP_HOST SMTP_PORT MAIL_FROM TURN_URLS)
+readonly REBOOT_GRACE_SECONDS=20
+readonly REBOOT_POLL_SECONDS=5
+readonly REBOOT_POLL_ATTEMPTS=60
+
+AUTHORIZED_KEYS_SCRIPT=$(
+	cat <<'EOF'
+home=$(getent passwd "$USER_NAME" | cut -d: -f6)
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 "$home/.ssh"
+file="$home/.ssh/authorized_keys"
+touch "$file"
+if [[ -n "$DROP_COMMENT" ]]; then
+	{ grep -vF " $DROP_COMMENT" "$file" || true; } >"$file.new"
+else
+	{ grep -vxF "$LINE" "$file" || true; } >"$file.new"
+fi
+printf "%s\n" "$LINE" >>"$file.new"
+install -o "$USER_NAME" -g "$USER_NAME" -m 600 "$file.new" "$file"
+rm -f "$file.new"
+EOF
+)
+readonly AUTHORIZED_KEYS_SCRIPT
 
 remote() { ssh -T -o BatchMode=yes -o ConnectTimeout=10 "$VPS_SSH" "$@"; }
 remote_root() { remote "sudo -n bash -s"; }
+as_root() { remote "sudo -n $*"; }
 
 as_matcha() {
-  local key="$1"; shift
-  ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
-    -o UserKnownHostsFile="$WORK/known_hosts" -o StrictHostKeyChecking=yes \
-    "$DEPLOY_USER@$DEPLOY_HOST" "$@"
+	local key="$1"
+	shift
+	ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+		-o UserKnownHostsFile="$WORK/known_hosts" -o StrictHostKeyChecking=yes \
+		"$DEPLOY_USER@$DEPLOY_HOST" "$@"
 }
 
 deploy_key_reaches_status() { [[ "$(as_matcha "$DEPLOY_KEY" status 2>&1)" == *"Deployed version:"* ]]; }
-deploy_key_is_forced() { local rc=0; as_matcha "$DEPLOY_KEY" id >/dev/null 2>&1 || rc=$?; (( rc == 64 )); }
+deploy_key_is_forced() {
+	local rc=0
+	as_matcha "$DEPLOY_KEY" id >/dev/null 2>&1 || rc=$?
+	((rc == 64))
+}
 
 backup_rsync_ssh() {
-  printf 'ssh -i %q -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=%q -o StrictHostKeyChecking=yes' \
-    "$BACKUP_KEY" "$WORK/known_hosts"
+	printf 'ssh -i %q -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=%q -o StrictHostKeyChecking=yes' \
+		"$BACKUP_KEY" "$WORK/known_hosts"
 }
 backup_key_reads() {
-  rsync --dry-run --recursive -e "$(backup_rsync_ssh)" "$DEPLOY_USER@$DEPLOY_HOST:backups/" "$WORK/pull/" >/dev/null
+	local dir
+	for dir in backups uploads; do
+		rsync --dry-run --recursive -e "$(backup_rsync_ssh)" "$DEPLOY_USER@$DEPLOY_HOST:$dir/" "$WORK/pull/$dir/" >/dev/null || return 1
+	done
 }
 backup_key_cannot_write() {
-  rsync --dry-run -e "$(backup_rsync_ssh)" "$WORK/known_hosts" "$DEPLOY_USER@$DEPLOY_HOST:backups/" 2>&1 |
-    grep -qF 'sending to read-only server is not allowed'
+	rsync --dry-run -e "$(backup_rsync_ssh)" "$WORK/known_hosts" "$DEPLOY_USER@$DEPLOY_HOST:backups/" 2>&1 |
+		grep -qF 'sending to read-only server is not allowed'
 }
 
 gh_ready() { gh auth status >/dev/null 2>&1; }
@@ -243,101 +268,118 @@ gh_ready() { gh auth status >/dev/null 2>&1; }
 ok() { printf '  %sOK%s %s\n' "$GREEN" "$RESET" "$1"; }
 
 verify() {
-  local description="$1"; shift
-  until "$@"; do
-    warn "check failed: $description"
-    confirm "Retry the check?" || { warn "Stopped. Fix it, then re-run the wizard: done stages are skipped."; exit 1; }
-  done
-  ok "$description"
+	local description="$1"
+	shift
+	until "$@"; do
+		warn "check failed: $description"
+		confirm "Retry the check?" || {
+			warn "Stopped. Fix it, then re-run the wizard: done stages are skipped."
+			exit 1
+		}
+	done
+	ok "$description"
 }
 
 report() {
-  local label="$1"; shift
-  if "$@" 2>/dev/null; then printf '  %-44s %syes%s\n' "$label" "$GREEN" "$RESET"
-  else printf '  %-44s %sno%s\n' "$label" "$YELLOW" "$RESET"; fi
+	local label="$1"
+	shift
+	if "$@" 2>/dev/null; then
+		printf '  %-48s %syes%s\n' "$label" "$GREEN" "$RESET"
+	else
+		printf '  %-48s %sno%s\n' "$label" "$YELLOW" "$RESET"
+	fi
 }
 
 apply_on_host() {
-  local description="$1" script="" assignment; shift
-  for assignment in "$@"; do script+="${assignment%%=*}=$(printf '%q' "${assignment#*=}")"$'\n'; done
-  script+=$(cat)
-  say "$description. This runs as root on $VPS_SSH:"
-  printf '%s\n' "$script" | sed "s/^/    $DIM/; s/\$/$RESET/"
-  confirm "Run it?" || { warn "Stopped before: $description"; exit 1; }
-  remote_root <<<"set -euo pipefail"$'\n'"$script"
+	local description="$1" script="" assignment
+	shift
+	for assignment in "$@"; do
+		script+="${assignment%%=*}=$(printf '%q' "${assignment#*=}")"$'\n'
+	done
+	script+=$(cat)
+	say "$description. This runs as root on $VPS_SSH:"
+	printf '%s\n' "$script" | sed "s/^/    $DIM/; s/\$/$RESET/"
+	confirm "Run it?" || {
+		warn "Stopped before: $description"
+		exit 1
+	}
+	remote_root <<<"set -euo pipefail"$'\n'"$script"
 }
 
-upload_root() {
-  remote "sudo -n tee $(printf '%q' "$2") >/dev/null" <"$1"
-}
+upload_root() { remote "sudo -n tee $(printf '%q' "$2") >/dev/null" <"$1"; }
 
 sha_local() { sha256sum "$1" | cut -d' ' -f1; }
-sha_remote() { remote "sudo -n sha256sum $(printf '%q' "$1")" 2>/dev/null | cut -d' ' -f1; }
+sha_remote() { as_root sha256sum "$(printf '%q' "$1")" 2>/dev/null | cut -d' ' -f1; }
 
 neighbour_ok() { curl -fsS -o /dev/null --max-time 10 "https://$NEIGHBOUR/"; }
 reboot_pending() { remote test -e /var/run/reboot-required; }
 no_reboot_pending() { ! reboot_pending; }
 host_has_addresses() {
-  local addresses; addresses=$(remote ip -o addr show scope global)
-  [[ "$addresses" == *" $EXPECTED_A/"* && "$addresses" == *" $EXPECTED_AAAA/"* ]]
+	local addresses
+	addresses=$(remote ip -o addr show scope global)
+	[[ "$addresses" == *" $EXPECTED_A/"* && "$addresses" == *" $EXPECTED_AAAA/"* ]]
 }
 
 layout_ok() {
-  remote_root <<EOF
+	remote_root <<EOF
 set -e
 id -nG $DEPLOY_USER | grep -qw docker
 for dir in $APP_DIR $APP_DIR/data $APP_DIR/data/uploads $APP_DIR/data/backups; do
-  [[ "\$(stat -c %U "\$dir")" == $DEPLOY_USER ]]
+	[[ "\$(stat -c %U "\$dir")" == $DEPLOY_USER ]]
 done
 test -d $APP_DIR/data/postgres
 EOF
 }
 
 scripts_match() {
-  local file
-  for file in deploy.sh common.sh backup.sh; do
-    [[ "$(sha_remote "$APP_DIR/$file")" == "$(sha_local "deploy/$file")" ]] || return 1
-  done
+	local file
+	for file in deploy.sh common.sh backup.sh; do
+		[[ "$(sha_remote "$APP_DIR/$file")" == "$(sha_local "deploy/$file")" ]] || return 1
+	done
 }
 
 sshd_allows_matcha() {
-  remote "sudo -n sshd -T" | awk -v user="$DEPLOY_USER" '
-    $1 == "allowusers" { found = 1; if ($2 == user) allowed = 1 }
-    END { exit !(allowed || !found) }'
+	as_root sshd -T | awk -v user="$DEPLOY_USER" '
+		$1 == "allowusers" { found = 1; if ($2 == user) allowed = 1 }
+		END { exit !(allowed || !found) }'
 }
 
-authorized_lines() {
-  remote "sudo -n grep -F ' $1' /home/$DEPLOY_USER/.ssh/authorized_keys" 2>/dev/null
-}
-authorized_line() { authorized_lines "$1" | grep -qF "$2"; }
-backup_key_installed() { authorized_line "$BACKUP_KEY_COMMENT" "restrict,command=\"rrsync -ro $APP_DIR/data\" "; }
+authorized_lines() { as_root grep -F "' $1'" "/home/$DEPLOY_USER/.ssh/authorized_keys" 2>/dev/null; }
+backup_key_line() { printf 'restrict,command="rrsync -ro %s/data" %s %s' "$APP_DIR" "$1" "$BACKUP_KEY_COMMENT"; }
 deploy_key_line() { printf 'restrict,command="%s/deploy.sh" %s %s' "$APP_DIR" "$1" "$DEPLOY_KEY_COMMENT"; }
 deploy_key_published() { gh variable get DEPLOY_KEY_PUBLIC --repo "$REPO" --env "$ENVIRONMENT" 2>/dev/null; }
 
 deploy_key_in_sync() {
-  local lines published
-  lines=$(authorized_lines "$DEPLOY_KEY_COMMENT") || return 1
-  published=$(deploy_key_published) || return 1
-  [[ -n "$published" && "$lines" == "$(deploy_key_line "$published")" ]] && secrets_ok
+	local lines published
+	lines=$(authorized_lines "$DEPLOY_KEY_COMMENT") || return 1
+	published=$(deploy_key_published) || return 1
+	[[ -n "$published" && "$lines" == "$(deploy_key_line "$published")" ]] && secrets_ok
+}
+
+backup_key_installed() {
+	[[ "$(authorized_lines "$BACKUP_KEY_COMMENT")" == "$(backup_key_line "$(cut -d' ' -f1,2 "$BACKUP_KEY.pub")")" ]]
 }
 
 environment_policies() {
-  gh api "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" \
-    --jq '.branch_policies[] | "\(.id) \(.type):\(.name)"'
+	gh api "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" \
+		--jq '.branch_policies[] | "\(.id) \(.type):\(.name)"'
 }
 
 environment_ok() {
-  gh api "repos/$REPO/environments/$ENVIRONMENT" --jq '.deployment_branch_policy.custom_branch_policies' 2>/dev/null | grep -qx true &&
-    [[ "$(environment_policies 2>/dev/null | cut -d' ' -f2-)" == 'tag:v*' ]]
+	gh api "repos/$REPO/environments/$ENVIRONMENT" --jq '.deployment_branch_policy.custom_branch_policies' 2>/dev/null | grep -qx true &&
+		[[ "$(environment_policies 2>/dev/null | cut -d' ' -f2-)" == 'tag:v*' ]]
 }
 
 secrets_ok() {
-  local names name; names=$(gh secret list --repo "$REPO" --env "$ENVIRONMENT" --json name --jq '.[].name' 2>/dev/null) || return 1
-  for name in "${DEPLOY_SECRETS[@]}"; do grep -qx "$name" <<<"$names" || return 1; done
+	local names name
+	names=$(gh secret list --repo "$REPO" --env "$ENVIRONMENT" --json name --jq '.[].name' 2>/dev/null) || return 1
+	for name in "${DEPLOY_SECRETS[@]}"; do
+		grep -qx "$name" <<<"$names" || return 1
+	done
 }
 
 env_file_ok() {
-  remote_root <<EOF
+	remote_root <<EOF
 set -e
 file=$APP_DIR/.env
 [[ "\$(stat -c '%U %a' "\$file")" == "$DEPLOY_USER 600" ]]
@@ -349,384 +391,409 @@ EOF
 }
 
 resolves_to() {
-  local type="$1" expected="$2" resolver
-  for resolver in "" "@1.1.1.1"; do
-    [[ "$(dig +short ${resolver:+"$resolver"} "$DOMAIN" "$type" | grep -v '\.$')" == "$expected" ]] && return 0
-  done
-  return 1
+	local type="$1" expected="$2" resolver
+	for resolver in "" "@1.1.1.1"; do
+		[[ "$(dig +short ${resolver:+"$resolver"} "$DOMAIN" "$type" | grep -v '\.$')" == "$expected" ]] && return 0
+	done
+	return 1
 }
 dns_ok() { resolves_to A "$EXPECTED_A" && resolves_to AAAA "$EXPECTED_AAAA"; }
 
 tag_pushed() { [[ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]]; }
 
 ghcr_public() {
-  local token
-  token=$(curl -fsS "https://ghcr.io/token?scope=repository:$GHCR_REPO:pull&service=ghcr.io") || return 1
-  token=${token#*\"token\":\"}; token=${token%%\"*}
-  curl -fs -o /dev/null -H "Authorization: Bearer $token" \
-    -H "Accept: application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json" \
-    "https://ghcr.io/v2/$GHCR_REPO/manifests/$VERSION"
+	local token
+	token=$(curl -fsS "https://ghcr.io/token?scope=repository:$GHCR_REPO:pull&service=ghcr.io" | jq -er .token) || return 1
+	curl -fs -o /dev/null -H "Authorization: Bearer $token" \
+		-H "Accept: application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json" \
+		"https://ghcr.io/v2/$GHCR_REPO/manifests/$VERSION"
 }
 
 health_ok() {
-  [[ "$(curl -fsS --max-time 10 "https://$DOMAIN/health" | tr -d ' \n')" == "{\"status\":\"ok\",\"version\":\"$VERSION\"}" ]]
+	[[ "$(curl -fsS --max-time 10 "https://$DOMAIN/health" | jq -c .)" == "{\"status\":\"ok\",\"version\":\"$VERSION\"}" ]]
 }
 redirects_to_https() {
-  [[ "$(curl -sS -o /dev/null --max-time 10 -w '%{http_code} %{redirect_url}' "http://$DOMAIN/health")" =~ ^30[178]\ https://$DOMAIN/health$ ]]
+	[[ "$(curl -sS -o /dev/null --max-time 10 -w '%{http_code} %{redirect_url}' "http://$DOMAIN/health")" =~ ^30[178]\ https://$DOMAIN/health$ ]]
 }
 release_exists() { gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; }
 
 units_match() {
-  local unit
-  for unit in matcha-backup.service matcha-backup.timer; do
-    [[ "$(sha_remote "/etc/systemd/system/$unit")" == "$(sha_local "deploy/systemd/$unit")" ]] || return 1
-  done
+	local unit
+	for unit in matcha-backup.service matcha-backup.timer; do
+		[[ "$(sha_remote "/etc/systemd/system/$unit")" == "$(sha_local "deploy/systemd/$unit")" ]] || return 1
+	done
 }
-timer_ok() { units_match && remote systemctl is-enabled --quiet matcha-backup.timer && remote systemctl is-active --quiet matcha-backup.timer; }
+timer_ok() {
+	units_match && remote systemctl is-enabled --quiet matcha-backup.timer &&
+		remote systemctl is-active --quiet matcha-backup.timer
+}
 
 run_wizard() {
 
-TOTAL_STAGES=12
-ENV_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/matcha-wizard.env"
-mkdir -p "$(dirname "$ENV_FILE")"
-cd "$(git rev-parse --show-toplevel)"
-WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+	TOTAL_STAGES=12
+	ENV_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/matcha-wizard.env"
+	mkdir -p "$(dirname "$ENV_FILE")"
+	cd "$(git rev-parse --show-toplevel)"
+	WORK=$(mktemp -d)
+	trap 'rm -rf "$WORK"' EXIT
 
-banner "Matcha: VPS setup and first deploy of v$VERSION"
+	banner "Matcha: VPS setup and first deploy of v$VERSION"
 
-stage "Read-only scan of the VPS"
-say "The host changes outside this repo, so nothing below trusts a stored inventory."
-say "This stage only reads: no change on the VPS, GitHub or DNS."
-for tool in ssh ssh-keygen gh git curl dig sha256sum openssl; do
-  command -v "$tool" >/dev/null || { warn "missing local tool: $tool"; exit 1; }
-done
-verify "gh is logged in" gh_ready
-ask VPS_SSH "SSH alias of the VPS, an admin account with passwordless sudo (empty: ovh-debian):"
-[[ -n "$VPS_SSH" ]] || VPS_SSH="ovh-debian"
-write_env VPS_SSH "$VPS_SSH"
-verify "$VPS_SSH answers and sudo -n works" remote sudo -n true
-DEPLOY_HOST=$(ssh -G "$VPS_SSH" | awk '$1 == "hostname" { print $2 }')
-remote 'cat /etc/ssh/ssh_host_*_key.pub' | awk -v host="$DEPLOY_HOST" '{ print host, $1, $2 }' >"$WORK/known_hosts"
-git fetch --quiet origin main --tags
-if ! git diff --quiet origin/main -- deploy/deploy.sh deploy/common.sh deploy/backup.sh deploy/systemd; then
-  warn "deploy/ here differs from origin/main: the files installed on the host should be main's."
-  confirm "Continue anyway?" || exit 1
-fi
-printf '\n'
-note "Host $DEPLOY_HOST ($(remote 'cat /etc/debian_version; uname -r' | paste -sd' '))"
-remote "sudo -n docker ps --format '{{.Names}} {{.Image}} {{.Status}}'" | sed 's/^/    /'
-printf '\n'
-report "$NEIGHBOUR answers over HTTPS" neighbour_ok
-report "host owns $EXPECTED_A and $EXPECTED_AAAA" host_has_addresses
-report "reboot pending" reboot_pending
-report "user $DEPLOY_USER and $APP_DIR layout" layout_ok
-report "deploy.sh, common.sh, backup.sh match main" scripts_match
-report "sshd lets $DEPLOY_USER log in" sshd_allows_matcha
-report "GitHub Environment $ENVIRONMENT, v* tags only" environment_ok
-report "deploy key on host matches $ENVIRONMENT secrets" deploy_key_in_sync
-report "backup key installed" backup_key_installed
-report "$APP_DIR/.env written" env_file_ok
-report "DNS A and AAAA for $DOMAIN" dns_ok
-report "tag v$VERSION pushed" tag_pushed
-report "matcha-app:$VERSION pullable anonymously" ghcr_public
-report "https://$DOMAIN/health shows $VERSION" health_ok
-report "GitHub Release v$VERSION" release_exists
-report "matcha-backup.timer installed and active" timer_ok
-printf '\n'
-verify "$NEIGHBOUR answers before any change" neighbour_ok
-verify "the host owns the addresses the DNS records will point to" host_has_addresses
-pause "Stages already done are skipped. Press Enter to start."
+	stage "Read-only scan of the VPS"
+	say "The host changes outside this repo, so nothing below trusts a stored inventory."
+	say "This stage only reads: no change on the VPS, GitHub or DNS."
+	for tool in ssh ssh-keygen gh git curl dig jq sha256sum openssl; do
+		command -v "$tool" >/dev/null || {
+			warn "missing local tool: $tool"
+			exit 1
+		}
+	done
+	verify "gh is logged in" gh_ready
+	ask VPS_SSH "SSH alias of the VPS, an admin account with passwordless sudo (empty: ovh-debian):"
+	[[ -n "$VPS_SSH" ]] || VPS_SSH="ovh-debian"
+	write_env VPS_SSH "$VPS_SSH"
+	verify "$VPS_SSH answers and sudo -n works" as_root true
+	DEPLOY_HOST=$(ssh -G "$VPS_SSH" | awk '$1 == "hostname" { print $2 }')
+	remote 'cat /etc/ssh/ssh_host_*_key.pub' | awk -v host="$DEPLOY_HOST" '{ print host, $1, $2 }' >"$WORK/known_hosts"
+	git fetch --quiet origin main --tags
+	if ! git diff --quiet origin/main -- deploy/deploy.sh deploy/common.sh deploy/backup.sh deploy/systemd; then
+		warn "deploy/ here differs from origin/main: the files installed on the host should be main's."
+		confirm "Continue anyway?" || exit 1
+	fi
+	printf '\n'
+	note "Host $DEPLOY_HOST ($(remote 'cat /etc/debian_version; uname -r' | paste -sd' '))"
+	as_root docker ps --format "'{{.Names}} {{.Image}} {{.Status}}'" | sed 's/^/    /'
+	printf '\n'
+	report "$NEIGHBOUR answers over HTTPS" neighbour_ok
+	report "host owns $EXPECTED_A and $EXPECTED_AAAA" host_has_addresses
+	report "reboot pending" reboot_pending
+	report "user $DEPLOY_USER and $APP_DIR layout" layout_ok
+	report "deploy.sh, common.sh, backup.sh match main" scripts_match
+	report "GitHub Environment $ENVIRONMENT, v* tags only" environment_ok
+	report "sshd lets $DEPLOY_USER log in" sshd_allows_matcha
+	report "deploy key on host matches $ENVIRONMENT secrets" deploy_key_in_sync
+	report "$APP_DIR/.env written" env_file_ok
+	report "DNS A and AAAA for $DOMAIN" dns_ok
+	report "tag v$VERSION pushed" tag_pushed
+	report "matcha-app:$VERSION pullable anonymously" ghcr_public
+	report "https://$DOMAIN/health shows $VERSION" health_ok
+	report "GitHub Release v$VERSION" release_exists
+	report "matcha-backup.timer installed and active" timer_ok
+	printf '\n'
+	verify "$NEIGHBOUR answers before any change" neighbour_ok
+	verify "the host owns the addresses the DNS records will point to" host_has_addresses
+	pause "Stages already done are skipped. Press Enter to start."
 
-stage "Reboot if the host asks for it"
-if reboot_pending; then
-  say "Unattended upgrades installed packages that need a reboot:"
-  remote cat /var/run/reboot-required.pkgs 2>/dev/null | sed 's/^/    /' || true
-  warn "$NEIGHBOUR is down for about a minute. Its containers and Traefik restart on their own (unless-stopped)."
-  confirm "Reboot $VPS_SSH now?" || { warn "Stopped before the reboot."; exit 1; }
-  remote 'sudo -n systemctl reboot' || true
-  say "Waiting for the host to come back..."
-  sleep 20
-  for _ in $(seq 60); do remote true 2>/dev/null && break; sleep 5; done
-  verify "the host answers over SSH" remote true
+	stage "Reboot if the host asks for it"
+	if reboot_pending; then
+		say "Unattended upgrades installed packages that need a reboot:"
+		remote cat /var/run/reboot-required.pkgs 2>/dev/null | sed 's/^/    /' || true
+		warn "$NEIGHBOUR is down for about a minute. Its containers and Traefik restart on their own (unless-stopped)."
+		confirm "Reboot $VPS_SSH now?" || {
+			warn "Stopped before the reboot."
+			exit 1
+		}
+		as_root systemctl reboot || true
+		say "Waiting for the host to come back..."
+		sleep "$REBOOT_GRACE_SECONDS"
+		for ((attempt = 0; attempt < REBOOT_POLL_ATTEMPTS; attempt++)); do
+			remote true 2>/dev/null && break
+			sleep "$REBOOT_POLL_SECONDS"
+		done
+		verify "the host answers over SSH" remote true
+	else
+		ok "no reboot pending"
+	fi
+	verify "no reboot pending" no_reboot_pending
+	verify "$NEIGHBOUR still answers" neighbour_ok
+	pause
+
+	stage "User $DEPLOY_USER, directories and scripts"
+	if layout_ok; then
+		ok "user and directories already in place"
+	else
+		say "data/postgres is created only if absent: once Postgres owns it, it is never chowned again."
+		apply_on_host "Create user $DEPLOY_USER in the docker group and $APP_DIR/data/{postgres,uploads,backups}" \
+			USER_NAME="$DEPLOY_USER" APP_DIR="$APP_DIR" <<'EOF'
+if id "$USER_NAME" >/dev/null 2>&1; then
+	usermod -aG docker "$USER_NAME"
 else
-  ok "no reboot pending"
+	useradd --create-home --shell /bin/bash --groups docker "$USER_NAME"
 fi
-verify "no reboot pending" no_reboot_pending
-verify "$NEIGHBOUR still answers" neighbour_ok
-pause
-
-stage "User $DEPLOY_USER, directories and scripts"
-if layout_ok; then
-  ok "user and directories already in place"
-else
-  apply_on_host "Create user $DEPLOY_USER in the docker group and $APP_DIR/data/{postgres,uploads,backups}" \
-    USER_NAME="$DEPLOY_USER" APP_DIR="$APP_DIR" <<'EOF'
-if id "$USER_NAME" >/dev/null 2>&1; then usermod -aG docker "$USER_NAME"
-else useradd --create-home --shell /bin/bash --groups docker "$USER_NAME"; fi
-install -d -o "$USER_NAME" -g "$USER_NAME" -m 750 "$APP_DIR" "$APP_DIR/data" "$APP_DIR/data/postgres" "$APP_DIR/data/uploads" "$APP_DIR/data/backups"
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 750 "$APP_DIR" "$APP_DIR/data" "$APP_DIR/data/uploads" "$APP_DIR/data/backups"
+[[ -d "$APP_DIR/data/postgres" ]] || install -d -o "$USER_NAME" -g "$USER_NAME" -m 750 "$APP_DIR/data/postgres"
 EOF
-fi
-verify "$DEPLOY_USER is in the docker group and owns $APP_DIR" layout_ok
-if scripts_match; then
-  ok "scripts already match main"
-else
-  say "Installing deploy.sh, common.sh and backup.sh from this checkout, root-owned 755 as Blackjack's deploy.sh."
-  confirm "Copy them to $APP_DIR?" || { warn "Stopped before copying the scripts."; exit 1; }
-  for file in deploy.sh common.sh backup.sh; do
-    upload_root "deploy/$file" "$APP_DIR/$file"
-    remote "sudo -n chown root:root $APP_DIR/$file && sudo -n chmod 755 $APP_DIR/$file"
-  done
-fi
-verify "deploy.sh, common.sh and backup.sh on the host match main" scripts_match
-verify "$DEPLOY_USER can run docker" remote "sudo -n -u $DEPLOY_USER docker info --format '{{.ServerVersion}}' >/dev/null"
-pause
+	fi
+	verify "$DEPLOY_USER is in the docker group and owns $APP_DIR" layout_ok
+	if scripts_match; then
+		ok "scripts already match main"
+	else
+		say "Installing deploy.sh, common.sh and backup.sh from this checkout, root-owned 755 as Blackjack's deploy.sh."
+		confirm "Copy them to $APP_DIR?" || {
+			warn "Stopped before copying the scripts."
+			exit 1
+		}
+		for file in deploy.sh common.sh backup.sh; do
+			upload_root "deploy/$file" "$APP_DIR/$file"
+			as_root chown root:root "$APP_DIR/$file"
+			as_root chmod 755 "$APP_DIR/$file"
+		done
+	fi
+	verify "deploy.sh, common.sh and backup.sh on the host match main" scripts_match
+	verify "$DEPLOY_USER can run docker" as_root -u "$DEPLOY_USER" docker info --format "'{{.ServerVersion}}'" ">/dev/null"
+	pause
 
-stage "GitHub Environment $ENVIRONMENT"
-if environment_ok; then
-  ok "Environment $ENVIRONMENT exists and only v* tags may deploy"
-else
-  say "Creates the Environment with a custom deployment policy that allows only tags matching v*."
-  confirm "Create or update Environment $ENVIRONMENT on $REPO?" || { warn "Stopped before the Environment."; exit 1; }
-  gh api -X PUT "repos/$REPO/environments/$ENVIRONMENT" --input - >/dev/null <<<'{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
-  if ! environment_policies | cut -d' ' -f2- | grep -qxF 'tag:v*'; then
-    gh api -X POST "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" -f name='v*' -f type=tag >/dev/null
-  fi
-  while read -r id policy; do
-    [[ "$policy" == 'tag:v*' ]] && continue
-    if confirm "Remove the extra deployment policy $policy from $ENVIRONMENT?"; then
-      gh api -X DELETE "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies/$id"
-    fi
-  done < <(environment_policies)
-fi
-verify "Environment $ENVIRONMENT restricted to v* tags only" environment_ok
-note "https://github.com/$REPO/settings/environments shows it under \"Selected branches and tags\"."
-pause
+	stage "GitHub Environment $ENVIRONMENT"
+	if environment_ok; then
+		ok "Environment $ENVIRONMENT exists and only v* tags may deploy"
+	else
+		say "Creates the Environment with a custom deployment policy that allows only tags matching v*."
+		confirm "Create or update Environment $ENVIRONMENT on $REPO?" || {
+			warn "Stopped before the Environment."
+			exit 1
+		}
+		gh api -X PUT "repos/$REPO/environments/$ENVIRONMENT" --input - >/dev/null \
+			<<<'{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+		if ! environment_policies | cut -d' ' -f2- | grep -qxF 'tag:v*'; then
+			gh api -X POST "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" -f name='v*' -f type=tag >/dev/null
+		fi
+		while read -r id policy; do
+			[[ "$policy" == 'tag:v*' ]] && continue
+			if confirm "Remove the extra deployment policy $policy from $ENVIRONMENT?"; then
+				gh api -X DELETE "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies/$id"
+			fi
+		done < <(environment_policies)
+	fi
+	verify "Environment $ENVIRONMENT restricted to v* tags only" environment_ok
+	note "https://github.com/$REPO/settings/environments shows it under \"Selected branches and tags\"."
+	pause
 
-stage "SSH login for $DEPLOY_USER, deploy key and secrets"
-if sshd_allows_matcha; then
-  ok "sshd already lets $DEPLOY_USER log in"
-else
-  say "sshd_config has an AllowUsers line without $DEPLOY_USER: the deploy key would be refused."
-  apply_on_host "Add $DEPLOY_USER to AllowUsers, validate with sshd -t, reload ssh (open sessions stay up)" \
-    USER_NAME="$DEPLOY_USER" <<'EOF'
-config=/etc/ssh/sshd_config
-cp -p "$config" "$config.wizard-backup"
-sed -i -E "/^AllowUsers[[:space:]]/ s/\$/ $USER_NAME/" "$config"
-if ! sshd -t; then cp -p "$config.wizard-backup" "$config"; echo "sshd -t failed, config restored" >&2; exit 1; fi
-rm -f "$config.wizard-backup"
+	stage "SSH login for $DEPLOY_USER, deploy key and secrets"
+	if sshd_allows_matcha; then
+		ok "sshd already lets $DEPLOY_USER log in"
+	else
+		say "An AllowUsers line without $DEPLOY_USER would refuse the deploy key."
+		apply_on_host "Append $DEPLOY_USER to every AllowUsers line in sshd_config and sshd_config.d, validate with sshd -t, reload ssh (open sessions stay up)" \
+			USER_NAME="$DEPLOY_USER" <<'EOF'
+mapfile -t files < <(grep -liE '^[[:space:]]*AllowUsers[[:space:]]' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true)
+if ((${#files[@]} == 0)); then
+	echo "sshd -T reports AllowUsers but no file under /etc/ssh sets it; edit it by hand" >&2
+	exit 1
+fi
+for file in "${files[@]}"; do
+	cp -p "$file" "$file.wizard-backup"
+	sed -i -E "/^[[:space:]]*AllowUsers[[:space:]]/I s/\$/ $USER_NAME/" "$file"
+done
+if ! sshd -t; then
+	for file in "${files[@]}"; do mv "$file.wizard-backup" "$file"; done
+	echo "sshd -t failed, every file restored" >&2
+	exit 1
+fi
+for file in "${files[@]}"; do rm -f "$file.wizard-backup"; done
 systemctl reload ssh
 EOF
-fi
-verify "sshd lets $DEPLOY_USER log in" sshd_allows_matcha
-DEPLOY_KEY=""
-if deploy_key_in_sync; then
-  ok "the host's only deploy key is the one stored in $ENVIRONMENT"
-  if confirm "Rotate the deploy key anyway?"; then DEPLOY_KEY="$WORK/deploy_key"; fi
-else
-  DEPLOY_KEY="$WORK/deploy_key"
-fi
-if [[ -n "$DEPLOY_KEY" ]]; then
-  ssh-keygen -q -t ed25519 -N '' -C "$DEPLOY_KEY_COMMENT" -f "$DEPLOY_KEY"
-  DEPLOY_KEY_PUBLIC=$(cut -d' ' -f1,2 "$DEPLOY_KEY.pub")
-  say "A new ed25519 key was generated in a temporary directory; it is deleted when the wizard exits."
-  say "It is added next to any current deploy key, which is removed only once GitHub holds the new one."
-  apply_on_host "Authorize it for $DEPLOY_USER, forced to $APP_DIR/deploy.sh" \
-    USER_NAME="$DEPLOY_USER" LINE="$(deploy_key_line "$DEPLOY_KEY_PUBLIC")" <<'EOF'
-home=$(getent passwd "$USER_NAME" | cut -d: -f6)
-install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 "$home/.ssh"
-file="$home/.ssh/authorized_keys"
-touch "$file"
-{ cat "$file"; grep -qxF "$LINE" "$file" || printf '%s\n' "$LINE"; } >"$file.new"
-install -o "$USER_NAME" -g "$USER_NAME" -m 600 "$file.new" "$file"
-rm -f "$file.new"
-EOF
-  verify "the key reaches deploy.sh status" deploy_key_reaches_status
-  verify "any other command is refused with usage (exit 64)" deploy_key_is_forced
-  confirm "Store the private key as DEPLOY_SSH_KEY in $ENVIRONMENT?" || { warn "Stopped before the secret; the next run starts the key over."; exit 1; }
-  gh secret set DEPLOY_SSH_KEY --repo "$REPO" --env "$ENVIRONMENT" <"$DEPLOY_KEY"
-  gh variable set DEPLOY_KEY_PUBLIC --repo "$REPO" --env "$ENVIRONMENT" --body "$DEPLOY_KEY_PUBLIC"
-  WRITTEN_SECRET+=(DEPLOY_SSH_KEY)
-  apply_on_host "Remove every other deploy key from $DEPLOY_USER" \
-    USER_NAME="$DEPLOY_USER" COMMENT="$DEPLOY_KEY_COMMENT" LINE="$(deploy_key_line "$DEPLOY_KEY_PUBLIC")" <<'EOF'
-file="$(getent passwd "$USER_NAME" | cut -d: -f6)/.ssh/authorized_keys"
-{ grep -vF " $COMMENT" "$file" || true; printf '%s\n' "$LINE"; } >"$file.new"
-install -o "$USER_NAME" -g "$USER_NAME" -m 600 "$file.new" "$file"
-rm -f "$file.new"
-EOF
-fi
-say "DEPLOY_HOST, DEPLOY_USER and DEPLOY_KNOWN_HOSTS come from this run's scan; the known hosts are the host's own key files:"
-sed 's/^/    /' "$WORK/known_hosts"
-if confirm "Set them in $ENVIRONMENT (GitHub never shows stored values, so they are rewritten)?"; then
-  gh secret set DEPLOY_HOST --repo "$REPO" --env "$ENVIRONMENT" --body "$DEPLOY_HOST"
-  gh secret set DEPLOY_USER --repo "$REPO" --env "$ENVIRONMENT" --body "$DEPLOY_USER"
-  gh secret set DEPLOY_KNOWN_HOSTS --repo "$REPO" --env "$ENVIRONMENT" <"$WORK/known_hosts"
-  WRITTEN_SECRET+=(DEPLOY_HOST DEPLOY_USER DEPLOY_KNOWN_HOSTS)
-fi
-verify "the host's only deploy key matches $ENVIRONMENT, and ${DEPLOY_SECRETS[*]} are set" deploy_key_in_sync
-pause
+		if ! sshd_allows_matcha; then
+			warn "sshd still refuses $DEPLOY_USER: an AllowUsers line the wizard does not edit (a Match block?) wins."
+			warn "Find it with: ssh $VPS_SSH sudo sshd -T | grep allowusers, add $DEPLOY_USER by hand, then re-run."
+			exit 1
+		fi
+	fi
+	ok "sshd lets $DEPLOY_USER log in"
+	DEPLOY_KEY=""
+	if deploy_key_in_sync; then
+		ok "the host's only deploy key is the one stored in $ENVIRONMENT"
+		if confirm "Rotate the deploy key anyway?"; then DEPLOY_KEY="$WORK/deploy_key"; fi
+	else
+		DEPLOY_KEY="$WORK/deploy_key"
+	fi
+	if [[ -n "$DEPLOY_KEY" ]]; then
+		ssh-keygen -q -t ed25519 -N '' -C "$DEPLOY_KEY_COMMENT" -f "$DEPLOY_KEY"
+		DEPLOY_KEY_PUBLIC=$(cut -d' ' -f1,2 "$DEPLOY_KEY.pub")
+		say "A new ed25519 key was generated in a temporary directory; it is deleted when the wizard exits."
+		say "It is added next to any current deploy key, which is removed only once GitHub holds the new one."
+		apply_on_host "Authorize it for $DEPLOY_USER, forced to $APP_DIR/deploy.sh" \
+			USER_NAME="$DEPLOY_USER" DROP_COMMENT="" LINE="$(deploy_key_line "$DEPLOY_KEY_PUBLIC")" <<<"$AUTHORIZED_KEYS_SCRIPT"
+		verify "the key reaches deploy.sh status" deploy_key_reaches_status
+		verify "any other command is refused with usage (exit 64)" deploy_key_is_forced
+		confirm "Store the private key as DEPLOY_SSH_KEY in $ENVIRONMENT?" || {
+			warn "Stopped before the secret; the next run starts the key over."
+			exit 1
+		}
+		gh secret set DEPLOY_SSH_KEY --repo "$REPO" --env "$ENVIRONMENT" <"$DEPLOY_KEY"
+		gh variable set DEPLOY_KEY_PUBLIC --repo "$REPO" --env "$ENVIRONMENT" --body "$DEPLOY_KEY_PUBLIC"
+		WRITTEN_SECRET+=(DEPLOY_SSH_KEY)
+		apply_on_host "Remove every other deploy key from $DEPLOY_USER" \
+			USER_NAME="$DEPLOY_USER" DROP_COMMENT="$DEPLOY_KEY_COMMENT" LINE="$(deploy_key_line "$DEPLOY_KEY_PUBLIC")" <<<"$AUTHORIZED_KEYS_SCRIPT"
+	fi
+	say "DEPLOY_HOST, DEPLOY_USER and DEPLOY_KNOWN_HOSTS come from this run's scan; the known hosts are the host's own key files:"
+	sed 's/^/    /' "$WORK/known_hosts"
+	if confirm "Set them in $ENVIRONMENT (GitHub never shows stored values, so they are rewritten)?"; then
+		gh secret set DEPLOY_HOST --repo "$REPO" --env "$ENVIRONMENT" --body "$DEPLOY_HOST"
+		gh secret set DEPLOY_USER --repo "$REPO" --env "$ENVIRONMENT" --body "$DEPLOY_USER"
+		gh secret set DEPLOY_KNOWN_HOSTS --repo "$REPO" --env "$ENVIRONMENT" <"$WORK/known_hosts"
+		WRITTEN_SECRET+=(DEPLOY_HOST DEPLOY_USER DEPLOY_KNOWN_HOSTS)
+	fi
+	verify "the host's only deploy key matches $ENVIRONMENT, and ${DEPLOY_SECRETS[*]} are set" deploy_key_in_sync
+	pause
 
-stage "Read-only backup key (rrsync)"
-ask BACKUP_KEY "Private key path for pulling backups, on this machine:"
-[[ -n "$BACKUP_KEY" ]] || BACKUP_KEY="$HOME/.ssh/matcha_backup_pull"
-BACKUP_KEY=${BACKUP_KEY/#\~/$HOME}
-write_env BACKUP_KEY "$BACKUP_KEY"
-if [[ ! -f "$BACKUP_KEY" ]]; then
-  mkdir -p "$(dirname "$BACKUP_KEY")"
-  ssh-keygen -q -t ed25519 -N '' -C "$BACKUP_KEY_COMMENT" -f "$BACKUP_KEY"
-  ok "generated $BACKUP_KEY"
-elif [[ ! -f "$BACKUP_KEY.pub" ]]; then
-  ssh-keygen -y -f "$BACKUP_KEY" >"$BACKUP_KEY.pub"
-  ok "rebuilt $BACKUP_KEY.pub from the private key"
-fi
-if backup_key_installed && remote "sudo -n grep -qF $(printf '%q' "$(cut -d' ' -f2 "$BACKUP_KEY.pub")") /home/$DEPLOY_USER/.ssh/authorized_keys"; then
-  ok "backup key already installed"
-else
-  apply_on_host "Authorize it for $DEPLOY_USER, read-only on $APP_DIR/data (backups/ and uploads/)" \
-    USER_NAME="$DEPLOY_USER" COMMENT="$BACKUP_KEY_COMMENT" \
-    LINE="restrict,command=\"rrsync -ro $APP_DIR/data\" $(cut -d' ' -f1,2 "$BACKUP_KEY.pub") $BACKUP_KEY_COMMENT" <<'EOF'
-home=$(getent passwd "$USER_NAME" | cut -d: -f6)
-install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 "$home/.ssh"
-file="$home/.ssh/authorized_keys"
-touch "$file"
-{ grep -vF " $COMMENT" "$file" || true; printf '%s\n' "$LINE"; } >"$file.new"
-install -o "$USER_NAME" -g "$USER_NAME" -m 600 "$file.new" "$file"
-rm -f "$file.new"
-EOF
-fi
-verify "backup key installed with rrsync -ro" backup_key_installed
-if command -v rsync >/dev/null; then
-  verify "the key lists backups/" backup_key_reads
-  verify "the key cannot write" backup_key_cannot_write
-else
-  warn "rsync is not installed here: the pull itself was not tested."
-fi
-note "Pull later with: rsync -a -e 'ssh -i $BACKUP_KEY' $DEPLOY_USER@$DEPLOY_HOST:backups/ <local dir>"
-pause
+	stage "Read-only backup key (rrsync)"
+	ask BACKUP_KEY "Private key path for pulling backups, on this machine:"
+	[[ -n "$BACKUP_KEY" ]] || BACKUP_KEY="$HOME/.ssh/matcha_backup_pull"
+	BACKUP_KEY=${BACKUP_KEY/#\~/$HOME}
+	write_env BACKUP_KEY "$BACKUP_KEY"
+	if [[ ! -f "$BACKUP_KEY" ]]; then
+		mkdir -p "$(dirname "$BACKUP_KEY")"
+		ssh-keygen -q -t ed25519 -N '' -C "$BACKUP_KEY_COMMENT" -f "$BACKUP_KEY"
+		ok "generated $BACKUP_KEY"
+	elif [[ ! -f "$BACKUP_KEY.pub" ]]; then
+		ssh-keygen -y -f "$BACKUP_KEY" >"$BACKUP_KEY.pub"
+		ok "rebuilt $BACKUP_KEY.pub from the private key"
+	fi
+	if backup_key_installed; then
+		ok "backup key already installed"
+	else
+		apply_on_host "Authorize it for $DEPLOY_USER, read-only on $APP_DIR/data (backups/ and uploads/)" \
+			USER_NAME="$DEPLOY_USER" DROP_COMMENT="$BACKUP_KEY_COMMENT" \
+			LINE="$(backup_key_line "$(cut -d' ' -f1,2 "$BACKUP_KEY.pub")")" <<<"$AUTHORIZED_KEYS_SCRIPT"
+	fi
+	verify "backup key installed with rrsync -ro" backup_key_installed
+	if command -v rsync >/dev/null; then
+		verify "the key lists backups/ and uploads/" backup_key_reads
+		verify "the key cannot write" backup_key_cannot_write
+	else
+		warn "rsync is not installed here: the pull itself was not tested."
+	fi
+	note "Pull later with: rsync -a -e 'ssh -i $BACKUP_KEY' $DEPLOY_USER@$DEPLOY_HOST:backups/ <local dir>"
+	pause
 
-stage "Production $APP_DIR/.env"
-if env_file_ok; then
-  ok "$APP_DIR/.env already written"
-elif remote "sudo -n test -e $APP_DIR/.env"; then
-  warn "$APP_DIR/.env exists but is not production-ready; fix it by hand, the wizard never overwrites it."
-else
-  say "Built on the host from .env.example; secrets are generated there with openssl and never leave it."
-  say "NODE_ENV=production, PUBLIC_URL=https://$DOMAIN, DATABASE_URL on host db, other values as the example."
-  upload_root .env.example "$APP_DIR/.env.example"
-  apply_on_host "Write $APP_DIR/.env, mode 600, owner $DEPLOY_USER" \
-    USER_NAME="$DEPLOY_USER" APP_DIR="$APP_DIR" DOMAIN="$DOMAIN" <<'EOF'
+	stage "Production $APP_DIR/.env"
+	if env_file_ok; then
+		ok "$APP_DIR/.env already written"
+	elif as_root test -e "$APP_DIR/.env"; then
+		warn "$APP_DIR/.env exists but is not production-ready; fix it by hand, the wizard never overwrites it."
+	else
+		say "Built on the host from .env.example; secrets are generated there with openssl, never passed as arguments."
+		say "NODE_ENV=production, PUBLIC_URL=https://$DOMAIN, DATABASE_URL on host db, other values as the example."
+		upload_root .env.example "$APP_DIR/.env.example"
+		apply_on_host "Write $APP_DIR/.env, mode 600, owner $DEPLOY_USER" \
+			USER_NAME="$DEPLOY_USER" APP_DIR="$APP_DIR" DOMAIN="$DOMAIN" <<'EOF'
 cd "$APP_DIR"
 [[ ! -e .env ]]
 user=$(sed -n 's/^POSTGRES_USER=//p' .env.example)
 db=$(sed -n 's/^POSTGRES_DB=//p' .env.example)
 password=$(openssl rand -hex 24)
-seed_password=$(openssl rand -base64 18 | tr '+/' '-_')
 turn_secret=$(openssl rand -hex 32)
 umask 077
-sed -E \
-  -e "s|^NODE_ENV=.*|NODE_ENV=production|" \
-  -e "s|^PUBLIC_URL=.*|PUBLIC_URL=https://$DOMAIN|" \
-  -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$password|" \
-  -e "s|^DATABASE_URL=.*|DATABASE_URL=postgres://$user:$password@db:5432/$db|" \
-  -e "s|^SEED_DEMO_PASSWORD=.*|SEED_DEMO_PASSWORD=$seed_password|" \
-  -e "s|^TURN_SECRET=.*|TURN_SECRET=$turn_secret|" \
-  .env.example >.env.new
+while IFS= read -r line; do
+	case "${line%%=*}" in
+	NODE_ENV) printf 'NODE_ENV=production\n' ;;
+	PUBLIC_URL) printf 'PUBLIC_URL=https://%s\n' "$DOMAIN" ;;
+	POSTGRES_PASSWORD) printf 'POSTGRES_PASSWORD=%s\n' "$password" ;;
+	DATABASE_URL) printf 'DATABASE_URL=postgres://%s:%s@db:5432/%s\n' "$user" "$password" "$db" ;;
+	TURN_SECRET) printf 'TURN_SECRET=%s\n' "$turn_secret" ;;
+	*) printf '%s\n' "$line" ;;
+	esac
+done <.env.example >.env.new
 install -o "$USER_NAME" -g "$USER_NAME" -m 600 .env.new .env
 rm -f .env.new
 EOF
-fi
-verify "$APP_DIR/.env is production-ready, mode 600, owner $DEPLOY_USER" env_file_ok
-note "Keys in $APP_DIR/.env (values not shown):"
-remote "sudo -n sed -nE 's/^([A-Z0-9_]+)=.*/\\1/p' $APP_DIR/.env" | paste -sd' ' | fold -s -w 76 | sed 's/^/    /'
-note "BACKUP_HEARTBEAT_URL stays empty until monitoring is set up (docs/specs/monitoring.md)."
-pause
+	fi
+	verify "$APP_DIR/.env is production-ready, mode 600, owner $DEPLOY_USER" env_file_ok
+	note "Keys in $APP_DIR/.env (values not shown):"
+	as_root sed -nE "'s/^([A-Z0-9_]+)=.*/\\1/p'" "$APP_DIR/.env" | paste -sd' ' | fold -s -w 76 | sed 's/^/    /'
+	warn "Still development values, unused by v$VERSION: ${DEVELOPMENT_VALUE_KEYS[*]}."
+	note "SEED_DEMO_PASSWORD and BACKUP_HEARTBEAT_URL stay empty: seeding and monitoring are out of scope."
+	pause
 
-stage "DNS records for $DOMAIN"
-if dns_ok; then
-  ok "$DOMAIN already resolves to $EXPECTED_A and $EXPECTED_AAAA"
-else
-  open_url "https://www.ovh.com/manager/#/web/domain/dishaah.fr/zone"
-  step "In the dishaah.fr DNS zone, add an A entry: subdomain matcha, target $EXPECTED_A."
-  step "Add an AAAA entry: subdomain matcha, target $EXPECTED_AAAA."
-  step "Leave the other entries, $NEIGHBOUR included, untouched."
-  pause "Press Enter once both entries are saved (propagation can take a few minutes)."
-fi
-verify "$DOMAIN resolves to $EXPECTED_A and $EXPECTED_AAAA" dns_ok
-pause
+	stage "DNS records for $DOMAIN"
+	if dns_ok; then
+		ok "$DOMAIN already resolves to $EXPECTED_A and $EXPECTED_AAAA"
+	else
+		open_url "https://www.ovh.com/manager/#/web/domain/dishaah.fr/zone"
+		step "In the dishaah.fr DNS zone, add an A entry: subdomain matcha, target $EXPECTED_A."
+		step "Add an AAAA entry: subdomain matcha, target $EXPECTED_AAAA."
+		step "Leave the other entries, $NEIGHBOUR included, untouched."
+		pause "Press Enter once both entries are saved (propagation can take a few minutes)."
+	fi
+	verify "$DOMAIN resolves to $EXPECTED_A and $EXPECTED_AAAA" dns_ok
+	pause
 
-stage "Release v$VERSION"
-if tag_pushed; then
-  ok "v$VERSION is already on origin"
-else
-  say "Cut the release with the /release skill: it checks main and CI, tags v$VERSION and watches the run."
-  step "In another terminal, at the repo root on an up-to-date main, start Claude Code and type /release."
-  step "Confirm v$VERSION and the tag push when it asks."
-  note "First release only: the GHCR package is created private, so the deploy job fails to pull."
-  note "That is expected: the next stage makes the package public, then /release reruns the failed job."
-  pause "Press Enter once /release has pushed the tag and the run's image job is done."
-fi
-verify "tag v$VERSION is on origin" tag_pushed
-pause
+	stage "Release v$VERSION"
+	if tag_pushed; then
+		ok "v$VERSION is already on origin"
+	else
+		say "Cut the release with the /release skill: it checks main and CI, tags v$VERSION and watches the run."
+		step "In another terminal, at the repo root on an up-to-date main, start Claude Code and type /release."
+		step "Confirm v$VERSION and the tag push when it asks."
+		note "First release only: the GHCR package is created private, so the deploy job fails to pull."
+		note "That is expected: the next stage makes the package public, then /release reruns the failed job."
+		pause "Press Enter once /release has pushed the tag and the run's image job is done."
+	fi
+	verify "tag v$VERSION is on origin" tag_pushed
+	pause
 
-stage "Make the GHCR package public"
-PACKAGE_WAS_PRIVATE=""
-if ghcr_public; then
-  ok "matcha-app:$VERSION is already pullable without a token"
-else
-  PACKAGE_WAS_PRIVATE=1
-  open_url "https://github.com/users/${GHCR_REPO%%/*}/packages/container/${GHCR_REPO#*/}/settings"
-  step "Scroll to Danger Zone, click Change visibility, choose Public."
-  step "Type the package name (${GHCR_REPO#*/}) to confirm."
-  note "If the page is a 404, the image job has not pushed yet: wait for it in the /release run."
-  pause "Press Enter once the package is public."
-fi
-verify "matcha-app:$VERSION pullable anonymously" ghcr_public
-if [[ -n "$PACKAGE_WAS_PRIVATE" ]] && ! health_ok; then
-  step "Back in /release, accept its offer to rerun the failed deploy job (gh run rerun <id> --failed)."
-  pause "Press Enter once /release reports the run and /health."
-else
-  pause
-fi
+	stage "Make the GHCR package public"
+	PACKAGE_WAS_PRIVATE=""
+	if ghcr_public; then
+		ok "matcha-app:$VERSION is already pullable without a token"
+	else
+		PACKAGE_WAS_PRIVATE=1
+		open_url "https://github.com/users/${GHCR_REPO%%/*}/packages/container/${GHCR_REPO#*/}/settings"
+		step "Scroll to Danger Zone, click Change visibility, choose Public."
+		step "Type the package name (${GHCR_REPO#*/}) to confirm."
+		note "If the page is a 404, the image job has not pushed yet: wait for it in the /release run."
+		pause "Press Enter once the package is public."
+	fi
+	verify "matcha-app:$VERSION pullable anonymously" ghcr_public
+	if [[ -n "$PACKAGE_WAS_PRIVATE" ]] && ! health_ok; then
+		step "Back in /release, accept its offer to rerun the failed deploy job (gh run rerun <id> --failed)."
+		pause "Press Enter once /release reports the run and /health."
+	else
+		pause
+	fi
 
-stage "Check the live site"
-verify "https://$DOMAIN/health answers {\"status\":\"ok\",\"version\":\"$VERSION\"} with a valid certificate" health_ok
-openssl s_client -connect "$DOMAIN:443" -servername "$DOMAIN" </dev/null 2>/dev/null |
-  openssl x509 -noout -issuer -enddate | sed 's/^/    /'
-verify "http://$DOMAIN redirects to https" redirects_to_https
-verify "$NEIGHBOUR still answers" neighbour_ok
-if ! release_exists; then
-  step "Let /release create the GitHub Release (gh release create v$VERSION) when it asks."
-  pause "Press Enter once it is created."
-fi
-verify "GitHub Release v$VERSION exists" release_exists
-pause
+	stage "Check the live site"
+	verify "https://$DOMAIN/health answers {\"status\":\"ok\",\"version\":\"$VERSION\"} with a valid certificate" health_ok
+	openssl s_client -connect "$DOMAIN:443" -servername "$DOMAIN" </dev/null 2>/dev/null |
+		openssl x509 -noout -issuer -enddate | sed 's/^/    /'
+	verify "http://$DOMAIN redirects to https" redirects_to_https
+	verify "$NEIGHBOUR still answers" neighbour_ok
+	if ! release_exists; then
+		step "Let /release create the GitHub Release (gh release create v$VERSION) when it asks."
+		pause "Press Enter once it is created."
+	fi
+	verify "GitHub Release v$VERSION exists" release_exists
+	pause
 
-stage "Daily backup timer"
-if timer_ok; then
-  ok "matcha-backup.timer already installed and active"
-else
-  say "Installs deploy/systemd/matcha-backup.{service,timer} (daily 03:30, User=$DEPLOY_USER, 7 days kept)."
-  confirm "Copy the units to /etc/systemd/system?" || { warn "Stopped before the backup timer."; exit 1; }
-  upload_root deploy/systemd/matcha-backup.service /etc/systemd/system/matcha-backup.service
-  upload_root deploy/systemd/matcha-backup.timer /etc/systemd/system/matcha-backup.timer
-  apply_on_host "Verify the units, then enable and start the timer" <<'EOF'
+	stage "Daily backup timer"
+	if timer_ok; then
+		ok "matcha-backup.timer already installed and active"
+	else
+		say "Installs deploy/systemd/matcha-backup.{service,timer} (daily 03:30, User=$DEPLOY_USER, 7 days kept)."
+		confirm "Copy the units to /etc/systemd/system?" || {
+			warn "Stopped before the backup timer."
+			exit 1
+		}
+		upload_root deploy/systemd/matcha-backup.service /etc/systemd/system/matcha-backup.service
+		upload_root deploy/systemd/matcha-backup.timer /etc/systemd/system/matcha-backup.timer
+		apply_on_host "Verify the units, then enable and start the timer" <<'EOF'
 chmod 644 /etc/systemd/system/matcha-backup.service /etc/systemd/system/matcha-backup.timer
 systemd-analyze verify /etc/systemd/system/matcha-backup.service /etc/systemd/system/matcha-backup.timer
 systemctl daemon-reload
 systemctl enable --now matcha-backup.timer
 EOF
-fi
-verify "matcha-backup.timer installed, enabled and active" timer_ok
-remote systemctl list-timers matcha-backup.timer --no-pager | sed 's/^/    /'
-if confirm "Run one backup now to test it (a read-only pg_dump)?"; then
-  remote "sudo -n systemctl start matcha-backup.service" || true
-  verify "today's dump is in $APP_DIR/data/backups" remote "sudo -n test -s $APP_DIR/data/backups/daily-\$(date +%F).sql.gz"
-fi
-pause
+	fi
+	verify "matcha-backup.timer installed, enabled and active" timer_ok
+	remote systemctl list-timers matcha-backup.timer --no-pager | sed 's/^/    /'
+	if confirm "Run one backup now to test it (a read-only pg_dump)?"; then
+		as_root systemctl start matcha-backup.service || true
+		verify "today's dump is in $APP_DIR/data/backups" as_root test -s "$APP_DIR/data/backups/daily-\$(date +%F).sql.gz"
+	fi
+	pause
 
-finish
-say "Issue 49's acceptance criteria are checked. Out of scope here: seeding (R-GEN-06) and monitoring."
-printf '\n'
+	finish
+	say "Issue 49's acceptance criteria are checked. Out of scope here: seeding (R-GEN-06) and monitoring."
+	printf '\n'
 }
 
 run_wizard "$@"; exit
