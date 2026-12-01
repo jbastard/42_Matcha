@@ -8,7 +8,7 @@ const SCREENSHOTS = join(import.meta.dirname, '../screenshots');
 for (const { name, path } of DESIGN_PAGES) {
   test(`${path} renders without browser problem, axe violation or horizontal scroll`, async ({ page }, testInfo) => {
     await page.goto(path);
-    await expect(page.getByRole('main')).toBeVisible();
+    await expect(page.locator('main')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
 
     const { violations } = await new AxeBuilder({ page }).analyze();

@@ -221,16 +221,26 @@ function Motion() {
 
 function Entries({ entries, path }: { entries: ShowcaseEntry[]; path: string }) {
   if (entries.length === 0) return <p className="text-text-muted">Nothing here yet.</p>;
+  const groups = [...new Set(entries.map((entry) => entry.group))];
   return (
-    <ul className="flex flex-col gap-2xs">
-      {entries.map((entry) => (
-        <li key={entry.slug}>
-          <Link to={`/_design/${path}/${entry.slug}`} className="text-primary underline">
-            {entry.name}
-          </Link>
-        </li>
+    <div className="grid gap-md md:grid-cols-3">
+      {groups.map((group) => (
+        <div key={group} className="flex flex-col gap-2xs">
+          <h3 className="text-lead">{group}</h3>
+          <ul className="flex flex-col gap-3xs">
+            {entries
+              .filter((entry) => entry.group === group)
+              .map((entry) => (
+                <li key={entry.slug}>
+                  <Link to={`/_design/${path}/${entry.slug}`} className="text-primary underline">
+                    {entry.name}
+                  </Link>
+                </li>
+              ))}
+          </ul>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 

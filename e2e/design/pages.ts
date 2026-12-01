@@ -1,10 +1,18 @@
-import { BONUS, COMPONENTS, SCREENS } from '../../client/src/design/registry.ts';
+import { BONUS, COMPONENTS, SCREENS, type ShowcaseEntry } from '../../client/src/design/registry.ts';
 
 export type DesignPage = { name: string; path: string };
 
+function pagesOf(entries: ShowcaseEntry[], section: string): DesignPage[] {
+  return entries.flatMap(({ slug, states }) => {
+    const path = `/_design/${section}/${slug}`;
+    if (!states) return [{ name: `${section}-${slug}`, path }];
+    return states.map((state) => ({ name: `${section}-${slug}-${state}`, path: `${path}?state=${state}` }));
+  });
+}
+
 export const DESIGN_PAGES: DesignPage[] = [
   { name: 'index', path: '/_design' },
-  ...COMPONENTS.map(({ slug }) => ({ name: `components-${slug}`, path: `/_design/components/${slug}` })),
-  ...SCREENS.map(({ slug }) => ({ name: `screens-${slug}`, path: `/_design/screens/${slug}` })),
-  ...BONUS.map(({ slug }) => ({ name: `bonus-${slug}`, path: `/_design/bonus/${slug}` })),
+  ...pagesOf(COMPONENTS, 'components'),
+  ...pagesOf(SCREENS, 'screens'),
+  ...pagesOf(BONUS, 'bonus'),
 ];

@@ -86,6 +86,16 @@ test('in CSS, only @apply is read for utilities, not property names', () => {
   ]);
 });
 
+test('arbitrary values and unbacked utilities fail in variant maps', () => {
+  assert.deepEqual(rulesOf("const VARIANTS = {\n  primary: 'bg-[#fff]',\n  sm: 'p-[13px]',\n  md: 'p-4',\n};"), [
+    'literal colour',
+    'arbitrary Tailwind value',
+    'literal size',
+    'arbitrary Tailwind value',
+    'utility with no token',
+  ]);
+});
+
 test('prose and code words are not utilities', () => {
   assert.deepEqual(rulesOf("import { from } from 'x'; // text to contrast with shadow"), []);
 });

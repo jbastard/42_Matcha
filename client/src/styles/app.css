@@ -1,6 +1,15 @@
 @import 'tailwindcss';
 @import './tokens.css';
 
+@utility touch-target {
+  min-height: var(--spacing-touch);
+
+  @variant md {
+    min-height: var(--spacing-touch-compact);
+    padding-block: var(--spacing-3xs);
+  }
+}
+
 @layer base {
   :root {
     color-scheme: light dark;
