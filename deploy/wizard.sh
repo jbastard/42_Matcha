@@ -299,7 +299,7 @@ apply_on_host() {
 	script+=$(cat)
 	say "$description. This runs as root on $VPS_SSH:"
 	printf '%s\n' "$script" | sed "s/^/    $DIM/; s/\$/$RESET/"
-	confirm "Run it?" || {
+	confirm "Run it?" </dev/tty || {
 		warn "Stopped before: $description"
 		exit 1
 	}
@@ -321,7 +321,7 @@ host_has_addresses() {
 }
 
 layout_ok() {
-	remote_root <<EOF
+	remote_root 2>/dev/null <<EOF
 set -e
 id -nG $DEPLOY_USER | grep -qw docker
 for dir in $APP_DIR $APP_DIR/data $APP_DIR/data/uploads $APP_DIR/data/backups; do
@@ -379,7 +379,7 @@ secrets_ok() {
 }
 
 env_file_ok() {
-	remote_root <<EOF
+	remote_root 2>/dev/null <<EOF
 set -e
 file=$APP_DIR/.env
 [[ "\$(stat -c '%U %a' "\$file")" == "$DEPLOY_USER 600" ]]
@@ -559,7 +559,7 @@ EOF
 		fi
 		while read -r id policy; do
 			[[ "$policy" == 'tag:v*' ]] && continue
-			if confirm "Remove the extra deployment policy $policy from $ENVIRONMENT?"; then
+			if confirm "Remove the extra deployment policy $policy from $ENVIRONMENT?" </dev/tty; then
 				gh api -X DELETE "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies/$id"
 			fi
 		done < <(environment_policies)
