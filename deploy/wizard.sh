@@ -513,7 +513,7 @@ run_wizard() {
 	if layout_ok; then
 		ok "user and directories already in place"
 	else
-		say "data/postgres is created only if absent: once Postgres owns it, it is never chowned again."
+		say "data/postgres is created only if absent, owned by the postgres user of the db image (uid 999), and never chowned again."
 		apply_on_host "Create user $DEPLOY_USER in the docker group and $APP_DIR/data/{postgres,uploads,backups}" \
 			USER_NAME="$DEPLOY_USER" APP_DIR="$APP_DIR" <<'EOF'
 if id "$USER_NAME" >/dev/null 2>&1; then
@@ -522,7 +522,7 @@ else
 	useradd --create-home --shell /bin/bash --groups docker "$USER_NAME"
 fi
 install -d -o "$USER_NAME" -g "$USER_NAME" -m 750 "$APP_DIR" "$APP_DIR/data" "$APP_DIR/data/uploads" "$APP_DIR/data/backups"
-[[ -d "$APP_DIR/data/postgres" ]] || install -d -o "$USER_NAME" -g "$USER_NAME" -m 750 "$APP_DIR/data/postgres"
+[[ -d "$APP_DIR/data/postgres" ]] || install -d -o 999 -g 999 -m 700 "$APP_DIR/data/postgres"
 EOF
 	fi
 	verify "$DEPLOY_USER is in the docker group and owns $APP_DIR" layout_ok
