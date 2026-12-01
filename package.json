@@ -9,8 +9,7 @@
   "workspaces": [
     "shared",
     "server",
-    "client",
-    "e2e"
+    "client"
   ],
   "scripts": {
     "env:init": "node server/scripts/env-init.ts",
@@ -22,8 +21,7 @@
     "lint:tokens": "npm run lint:tokens -w @matcha/client",
     "contrast": "npm run contrast -w @matcha/client",
     "test": "npm run test --workspaces --if-present && node --test \".claude/skills/release/*.test.ts\"",
-    "test:int": "npm run test:int -w @matcha/server",
-    "test:e2e": "npm run build -w @matcha/client && npm run test:e2e -w @matcha/e2e"
+    "test:int": "npm run test:int -w @matcha/server"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

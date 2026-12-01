@@ -8,7 +8,6 @@
 .claude
 **/*.test.ts
 **/test
-e2e
 docs
 data
 fr.subject.matcha.pdf

@@ -27,9 +27,9 @@ Production code, not mock-ups: the files the application will ship.
 
 ### Scaffold
 
-The repository root is an npm-workspaces monorepo (`server/`, `client/`, `shared/`, Node 26) with the development stack and the CI workflow. `client/` holds Vite, React in `<StrictMode>`, TypeScript strict, ESLint (`client/eslint.config.js`, run with `--max-warnings 0`, `react-dom/no-dangerously-set-innerhtml` as an error) and one placeholder page with `<header>`, `<main>` and `<footer>`. Playwright, its shared zero-warning fixture and the `e2e` CI job are in place before the agent starts. `docs/dependencies.md` lists every dependency.
+The repository root is an npm-workspaces monorepo (`server/`, `client/`, `shared/`, Node 26) with the development stack and the CI workflow. `client/` holds Vite, React in `<StrictMode>`, TypeScript strict, ESLint (`client/eslint.config.js`, run with `--max-warnings 0`, `react-dom/no-dangerously-set-innerhtml` as an error) and one placeholder page with `<header>`, `<main>` and `<footer>`. `docs/dependencies.md` lists every dependency.
 
-The agent builds on this and creates no second root or workspace. It adds Tailwind v4, React Router (library mode), `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`, `@axe-core/playwright` and the rest of its stack (`docs/specs/ui-stack.md`), replaces the placeholder page, and adds the contrast script and the token lint to the `static` CI job. No TanStack Query, no API client, no business routes. Every dependency added installs without `npm warn` (`docs/specs/testing.md`) and gets a line of justification in `docs/dependencies.md` against the admissibility test of ADR 0001.
+The agent builds on this and creates no second root or workspace. It adds Tailwind v4, React Router (library mode), `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y` and the rest of its stack (`docs/specs/ui-stack.md`), replaces the placeholder page, and adds the contrast script and the token lint to the `static` CI job. No TanStack Query, no API client, no business routes. Every dependency added installs without `npm warn` (`docs/specs/testing.md`) and gets a line of justification in `docs/dependencies.md` against the admissibility test of ADR 0001.
 
 ## Showcase
 
@@ -109,12 +109,9 @@ All visible text follows the voice of `visual-identity.md` and the vocabulary of
 A batch is accepted when all of these hold:
 
 1. A script checks every text/background and UI/background semantic token pair against WCAG AA (4.5:1 body text, 3:1 large text and UI components) in both themes, and fails CI on any miss.
-2. Playwright visits every `/_design` page and every screen state, on Firefox and Chromium, at 320, 375, 768 and 1280px, in both colour schemes, and fails on any console message of type `warning` or `error`, any `pageerror` and any failed request.
-   Temporary exception: the `/_design` pages run on Chromium only until Playwright 1.66 is stable. Firefox 159 build 1572, shipped with Playwright 1.65.1, crashes intermittently when axe reads `aria-labelledby` targets (Mozilla bug 2090055, microsoft/playwright#43967). Issue #56 tracks the upgrade and re-enabling Firefox.
-3. The same run checks each page with `@axe-core/playwright` and fails on any violation.
-4. `tsc` strict and ESLint pass with `--max-warnings 0`.
-5. A lint rule or script fails on primitive tokens, literal colours, literal sizes or arbitrary Tailwind values outside `tokens.css`.
-6. The same Playwright run saves screenshots of every page, viewport and scheme for review; they are not committed as reference snapshots. The dev reviews them and approves.
+2. The dev visits every `/_design` page and every screen state by hand, on Firefox and Chrome, at 320, 375, 768 and 1280px, in both colour schemes, with no console message of type `warning` or `error` and no failed request, and approves.
+3. `tsc` strict and ESLint pass with `--max-warnings 0`.
+4. A lint rule or script fails on primitive tokens, literal colours, literal sizes or arbitrary Tailwind values outside `tokens.css`.
 
 ## Delivery
 

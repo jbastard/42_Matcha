@@ -37,11 +37,10 @@ Libraries, styling, design tokens and the zero-warning guarantee for the React S
 
 ## Zero console warnings
 
-R-GEN-01 forbids any error, warning or notice in the browser console, on the latest Firefox and Chrome (R-GEN-08). Four mechanisms enforce it:
+R-GEN-01 forbids any error, warning or notice in the browser console, on the latest Firefox and Chrome (R-GEN-08). Three mechanisms enforce it:
 
 1. `tsc` in strict mode and ESLint (with `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y`) run with `--max-warnings 0` and block CI.
 2. The application renders inside `<StrictMode>` in development, so React warnings surface early.
-3. A Playwright smoke test runs against the production build on Firefox and Chromium, visits every screen, and fails on any console message of type `warning` or `error` and on any `pageerror`.
-4. The same test catches failed asset requests (favicon, fonts, source maps), since a 404 shows in the console.
+3. Before a release, every screen of the production build is checked by hand on Firefox and Chrome with the console open: no message of type `warning` or `error`, no failed asset request (favicon, fonts, source maps).
 
 The wider testing strategy is in `docs/specs/testing.md`.

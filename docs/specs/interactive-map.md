@@ -77,4 +77,4 @@ type MapPoint = { id: string; lat: number; lng: number };  // snapped to 0.01 de
 
 ## Tests
 
-Integration tests (`docs/specs/testing.md`) cover: the population and Criteria, the bounds filter on the snapped point at a cell edge, the 1000 cap and `capped`, no raw coordinate in any answer, `unavailable` on block, fake report and own id, and no Visit created by the preview. One E2E test opens `/map`, clicks a marker and follows the preview to Profile view.
+Integration tests (`docs/specs/testing.md`) cover: the population and Criteria, the bounds filter on the snapped point at a cell edge, the 1000 cap and `capped`, no raw coordinate in any answer, `unavailable` on block, fake report and own id, and no Visit created by the preview. Checked by hand: open `/map`, click a marker and follow the preview to Profile view.

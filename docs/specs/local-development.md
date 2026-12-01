@@ -6,7 +6,7 @@ How a developer runs Matcha on their machine and how environment variables are l
 
 - **Docker Compose runs the infrastructure only**: `db` (`postgis/postgis:18-3.7`, the production image) and `mailpit` (`axllent/mailpit`), plus `turn` (coturn) once the calls bonus is built (`docs/specs/calls.md`). Defined in `compose.yaml` at the repository root, so `docker compose up` works with no flag. The production file stays `deploy/compose.yml`, embedded in the image.
 - **Node runs on the host**: Express and Vite, with the Vite proxy forwarding `/api` and `/ws` to Express (ADR 0002).
-- **No HTTPS in development**: `localhost` is a secure context, so the browser Geolocation API works over HTTP (R-PROF-07). Small screens are checked with browser device emulation and Playwright (R-GEN-10); a real phone is checked against production.
+- **No HTTPS in development**: `localhost` is a secure context, so the browser Geolocation API works over HTTP (R-PROF-07). Small screens are checked with browser device emulation (R-GEN-10); a real phone is checked against production.
 - **Nominatim is the real service**, through the `geocode_cache` table (ADR 0003), with the contact address from `NOMINATIM_EMAIL` in the User-Agent. The seed never calls it: it stores the city name of each cluster centre.
 
 ## Ports

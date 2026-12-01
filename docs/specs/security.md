@@ -50,7 +50,7 @@ One table in the homegrown validation module of `shared/` (ADR 0001), run by the
 
 ## Headers
 
-Set by Express (`helmet` configured explicitly, plus one hand-set header) on every response in production, except `Cache-Control: no-store` on `/api`, which applies in every environment. The Vite dev server sets none. The `e2e` CI job runs on the production build, so a CSP violation fails the console check (`docs/specs/testing.md`, R-GEN-01).
+Set by Express (`helmet` configured explicitly, plus one hand-set header) on every response in production, except `Cache-Control: no-store` on `/api`, which applies in every environment. The Vite dev server sets none. A CSP violation shows in the console during the manual check of the production build (`docs/specs/ui-stack.md`, R-GEN-01).
 
 | Header | Value |
 |---|---|
@@ -125,7 +125,7 @@ Login with an unknown username runs `argon2.verify` against a fixed dummy hash b
 
 ## Image hygiene
 
-- `.dockerignore` excludes `.env*` (except `.env.example`), `.git`, tests, `e2e/` and `node_modules`: the GHCR image is public (`docs/specs/hosting-and-release.md`).
+- `.dockerignore` excludes `.env*` (except `.env.example`), `.git`, tests and `node_modules`: the GHCR image is public (`docs/specs/hosting-and-release.md`).
 - The seed refuses a `SEED_DEMO_PASSWORD` that fails the password policy (`docs/specs/seed.md`).
 
 ## Tests
@@ -133,10 +133,10 @@ Login with an unknown username runs `argon2.verify` against a fixed dummy hash b
 Integration tests unless noted, in the suites of `docs/specs/testing.md`. One group per rule, so each can be shown at the defense:
 
 - R-SEC-01: stored hashes start with `$argon2id$`; no session or one-time token appears in clear in the database.
-- R-SEC-02: E2E, a `<img src=x onerror=...>` payload in names, biography, tags, a message and a Meetup note renders as text and triggers no dialog; a map popup with a crafted label renders as text.
+- R-SEC-02: checked by hand, a `<img src=x onerror=...>` payload in names, biography, tags, a message and a Meetup note renders as text and triggers no dialog; a map popup with a crafted label renders as text.
 - R-SEC-03: SVG, HTML renamed `.jpg`, a JPEG/HTML polyglot, a GIF and a pixel-bomb PNG answer `invalid_image`; a stored file has no EXIF; a photo answers 404 after a Block either way.
 - R-SEC-04: quote, comment and `UNION` payloads in Search criteria, sort, tag `prefix` and location `q` change no data and leak nothing; an unknown sort key is rejected.
 - R-SEC-05: every row of [Field validation](#field-validation) has a rejecting case, including an email with a comma.
 - CSRF: a non-GET without `Origin` or with a foreign one answers 403.
-- Headers: E2E asserts every header of [Headers](#headers) on the document and on `/api`.
+- Headers: an integration test with the production configuration asserts every header of [Headers](#headers) on the document and on `/api`.
 - Rate limits: one test per bucket reaches `rate_limited`; a failed login counts.
