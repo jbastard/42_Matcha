@@ -1,6 +1,6 @@
 # Hosting and release
 
-How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose, shared with Blackjack) and how a pushed tag becomes a deployment. The serving model follows ADR 0007 and the edge proxy ADR 0009; the process model follows ADR 0005; migrations follow ADR 0003. Steps only a human can perform are delivered later as a wizard (`mattpocock-skills:wizard`).
+How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose, shared with Blackjack) and how a pushed tag becomes a deployment. The serving model follows ADR 0007 and the edge proxy ADR 0009; the process model follows ADR 0005; migrations follow ADR 0003. Steps only a human can perform run through the wizard `deploy/wizard.sh` (`mattpocock-skills:wizard`), started from the repository root on the operator's machine.
 
 ## Topology
 
@@ -71,6 +71,8 @@ Cutting a release goes through a project skill, `.claude/skills/release/SKILL.md
 - GitHub holds only the deploy key, host, user and `known_hosts`, scoped to the `production` Environment.
 
 ## Human-only steps (wizard input)
+
+`deploy/wizard.sh` covers steps 2 to 7 and the backup timer of step 8. It opens with a read-only scan of the host, skips the stages already done, and checks each stage before the next.
 
 1. Done on 2026-11-30: Valheim removed, `proxy` network and `/opt/traefik` created, Blackjack moved behind Traefik, `gamble.dishaah.fr` serving a Traefik certificate.
 2. Reboot the host if `/var/run/reboot-required` exists (unattended upgrades never reboot it).
