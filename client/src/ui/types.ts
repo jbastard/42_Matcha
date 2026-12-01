@@ -39,3 +39,59 @@ export type ConversationSummary = {
 };
 
 export type MessageData = { id: string; body: string; createdAt: string; mine: boolean };
+
+export type ProfileDetailData = ProfileCardData & {
+  lastName: string;
+  gender: Gender;
+  interestedIn: Gender[];
+  biography: string;
+  tags: string[];
+  photos: Photo[];
+  distanceKm: number;
+  relation: Relation;
+  conversationId: string | null;
+} & Presence;
+
+export type LocationData = { label: string; source: 'gps' | 'manual'; updatedAt: string };
+
+export type MeData = {
+  id: string;
+  username: string;
+  email: string;
+  pendingEmail: string | null;
+  hasPassword: boolean;
+  firstName: string;
+  lastName: string;
+  profile: {
+    gender: Gender | null;
+    interestedIn: Gender[];
+    biography: string | null;
+    birthDate: string | null;
+    tags: string[];
+    photos: Photo[];
+    location: LocationData | null;
+    popularityScore: number;
+  };
+};
+
+export type BlockedUserData = UserRef & { firstName: string; blockedAt: string; reported: boolean };
+
+export type LocationCandidate = { label: string; lat: number; lng: number };
+
+export type SortKey = 'age' | 'distance' | 'popularity' | 'tags';
+
+export type SortOrder = 'asc' | 'desc';
+
+export type Sort = { key: SortKey; order: SortOrder } | null;
+
+export type Criteria = {
+  ageMin: number;
+  ageMax: number;
+  distanceMax: number | null;
+  popularityMin: number;
+  popularityMax: number;
+  tagsMin: number;
+  tags: string[];
+};
+
+export type FieldErrors<Field extends string> = Partial<Record<Field, string>>;

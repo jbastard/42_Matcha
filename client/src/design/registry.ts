@@ -57,5 +57,24 @@ export const COMPONENTS: ShowcaseEntry[] = [
   { group: 'Brand', slug: 'brand', name: 'Wordmark and favicon' },
 ];
 
-export const SCREENS: ShowcaseEntry[] = [];
+export const SCREENS: ShowcaseEntry[] = [
+  { group: 'Getting in', slug: 'landing', name: 'Landing', states: ['default'] },
+  { group: 'Getting in', slug: 'signup', name: 'Sign up', states: ['form', 'errors', 'sent'] },
+  { group: 'Getting in', slug: 'login', name: 'Log in', states: ['form', 'wrong', 'unverified', 'resent', 'limited'] },
+  { group: 'Getting in', slug: 'verify', name: 'Email verification', states: ['verifying', 'verified', 'invalid'] },
+  { group: 'Getting in', slug: 'forgot', name: 'Forgot password', states: ['form', 'sent'] },
+  { group: 'Getting in', slug: 'reset', name: 'Reset password', states: ['form', 'done', 'invalid'] },
+  { group: 'Getting in', slug: 'confirm', name: 'Confirm email change', states: ['confirming', 'confirmed', 'invalid', 'taken'] },
+  { group: 'Your profile', slug: 'onboarding', name: 'Onboarding', states: ['about', 'tags', 'photos', 'location', 'refused', 'places'] },
+  { group: 'Your profile', slug: 'me', name: 'My profile', states: ['form', 'saving', 'errors', 'saved'] },
+  { group: 'Your profile', slug: 'settings', name: 'Settings', states: ['default', 'pending', 'unblocked', 'deleting', 'passwordless'] },
+  { group: 'Browse', slug: 'discover', name: 'Discover', states: ['suggestions', 'criteria', 'loading', 'nobody', 'narrow', 'error'] },
+  { group: 'Browse', slug: 'search', name: 'Search', states: ['criteria', 'results', 'loading', 'none', 'error'] },
+  { group: 'Browse', slug: 'profile', name: 'Profile view', states: ['stranger', 'admirer', 'crushed', 'connected', 'mutual', 'pictureless', 'unavailable', 'loading'] },
+  { group: 'Activity and chat', slug: 'activity', name: 'Activity', states: ['visitors', 'crushes', 'empty', 'loading'] },
+  { group: 'Activity and chat', slug: 'conversations', name: 'Conversations', states: ['list', 'empty', 'loading', 'error'] },
+  { group: 'Activity and chat', slug: 'conversation', name: 'Conversation', states: ['open', 'closed', 'loading'] },
+  { group: 'Activity and chat', slug: 'notifications', name: 'Notifications', states: ['list', 'empty', 'loading'] },
+  { group: 'Other', slug: 'missing', name: 'Not found', states: ['default'] },
+];
 export const BONUS: ShowcaseEntry[] = [];

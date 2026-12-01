@@ -13,6 +13,7 @@ type PhotoManagerProps = {
   onChooseProfilePicture: (id: string) => void;
   uploading?: boolean;
   error?: string;
+  headingLevel?: 2 | 3;
 };
 
 export function PhotoManager({
@@ -22,15 +23,17 @@ export function PhotoManager({
   onChooseProfilePicture,
   uploading = false,
   error,
+  headingLevel = 3,
 }: PhotoManagerProps) {
   const inputId = useId();
   const full = photos.length >= MAX_PHOTOS;
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
     <section aria-labelledby={`${inputId}-title`} className="flex flex-col gap-xs">
       <div className="flex items-baseline justify-between gap-xs">
-        <h3 id={`${inputId}-title`} className="text-subheading">
+        <Heading id={`${inputId}-title`} className={headingLevel === 2 ? 'text-heading' : 'text-subheading'}>
           Photos
-        </h3>
+        </Heading>
         <p className="text-small text-text-muted">
           {photos.length} of {MAX_PHOTOS}
         </p>

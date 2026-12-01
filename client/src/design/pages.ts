@@ -42,6 +42,26 @@ import {
 } from './components/profile.tsx';
 import { ConnectionBannerPage, CrushButtonPage, SafetyActionsPage } from './components/relations.tsx';
 import { EmptyStatePage, ErrorStatePage, InlineAlertPage, SkeletonPage } from './components/states.tsx';
+import {
+  ConfirmPage,
+  ForgotPage,
+  LandingPage,
+  LogInPage,
+  MissingPage,
+  ResetPage,
+  SignUpPage,
+  VerifyPage,
+} from './screens/account.tsx';
+import {
+  ActivityPage,
+  ConversationPage,
+  ConversationsPage,
+  DiscoverPage,
+  NotificationsPage,
+  ProfilePage,
+  SearchPage,
+} from './screens/browse.tsx';
+import { MyProfilePage, OnboardingPage, SettingsPage } from './screens/profile.tsx';
 
 export const COMPONENT_PAGES: Record<string, ComponentType> = {
   button: ButtonPage,
@@ -87,4 +107,25 @@ export const COMPONENT_PAGES: Record<string, ComponentType> = {
   'error-state': ErrorStatePage,
   alert: InlineAlertPage,
   brand: BrandPage,
+};
+
+export const SCREEN_PAGES: Record<string, ComponentType> = {
+  landing: LandingPage,
+  signup: SignUpPage,
+  login: LogInPage,
+  verify: VerifyPage,
+  forgot: ForgotPage,
+  reset: ResetPage,
+  confirm: ConfirmPage,
+  onboarding: OnboardingPage,
+  me: MyProfilePage,
+  settings: SettingsPage,
+  discover: DiscoverPage,
+  search: SearchPage,
+  profile: ProfilePage,
+  activity: ActivityPage,
+  conversations: ConversationsPage,
+  conversation: ConversationPage,
+  notifications: NotificationsPage,
+  missing: MissingPage,
 };
