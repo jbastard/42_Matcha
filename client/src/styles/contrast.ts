@@ -17,7 +17,8 @@ function each(foregrounds: string[], backgrounds: string[], minimum: number): Pa
 
 export const PAIRS: Pair[] = [
   ...each(['--color-text', '--color-text-muted'], ALL_SURFACES, BODY_TEXT),
-  ...each(['--color-primary'], SURFACES, BODY_TEXT),
+  ...each(['--color-primary'], [...ALL_SURFACES, '--color-primary-subtle'], BODY_TEXT),
+  ...each(['--color-background'], ['--color-text'], BODY_TEXT),
   ...each(['--color-on-primary'], ['--color-primary', '--color-primary-hover'], BODY_TEXT),
   ...each(['--color-on-primary-subtle'], ['--color-primary-subtle'], BODY_TEXT),
   ...each(['--color-on-accent'], ['--color-accent', '--color-accent-hover'], BODY_TEXT),

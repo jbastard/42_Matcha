@@ -1,5 +1,61 @@
-export type ShowcaseEntry = { slug: string; name: string };
+export type ShowcaseEntry = { slug: string; name: string; group: string; states?: string[] };
 
-export const COMPONENTS: ShowcaseEntry[] = [];
+export const SHELL_STATES = [
+  'logged-out',
+  'incomplete',
+  'onboarding-gate',
+  'complete',
+  'complete-no-unread',
+  'notifications-open',
+  'toast',
+];
+
+export const COMPONENTS: ShowcaseEntry[] = [
+  { group: 'Shell', slug: 'shell', name: 'Shell', states: SHELL_STATES },
+  { group: 'Actions', slug: 'button', name: 'Button' },
+  { group: 'Actions', slug: 'icon-button', name: 'Icon button' },
+  { group: 'Actions', slug: 'text-link', name: 'Link' },
+  { group: 'Actions', slug: 'badge', name: 'Badge' },
+  { group: 'Forms', slug: 'text-field', name: 'TextField' },
+  { group: 'Forms', slug: 'text-area', name: 'TextArea' },
+  { group: 'Forms', slug: 'password-field', name: 'PasswordField' },
+  { group: 'Forms', slug: 'date-field', name: 'DateField' },
+  { group: 'Forms', slug: 'select', name: 'Select' },
+  { group: 'Forms', slug: 'checkbox', name: 'Checkbox' },
+  { group: 'Forms', slug: 'switch', name: 'Switch' },
+  { group: 'Forms', slug: 'radio-group', name: 'RadioGroup' },
+  { group: 'Forms', slug: 'gender-set-picker', name: 'Interested in' },
+  { group: 'Forms', slug: 'tag-input', name: 'Interest Tag input', states: ['empty', 'suggestions', 'full'] },
+  { group: 'Forms', slug: 'slider', name: 'RangeSlider and Slider' },
+  { group: 'Forms', slug: 'form-error-banner', name: 'Form error banner' },
+  { group: 'Profile', slug: 'avatar', name: 'Avatar' },
+  { group: 'Profile', slug: 'profile-card', name: 'Profile Card' },
+  { group: 'Profile', slug: 'photo-carousel', name: 'Photo carousel' },
+  { group: 'Profile', slug: 'photo-manager', name: 'Photo manager', states: ['some', 'empty', 'full', 'error'] },
+  { group: 'Profile', slug: 'popularity-score', name: 'Popularity Score' },
+  { group: 'Profile', slug: 'presence', name: 'Online and Last Seen' },
+  { group: 'Profile', slug: 'tag-chip', name: 'Interest Tag chip' },
+  { group: 'Relations', slug: 'crush-button', name: 'Crush button', states: ['all', 'uncrush-open'] },
+  { group: 'Relations', slug: 'connection-banner', name: 'Connection banner' },
+  { group: 'Relations', slug: 'safety-actions', name: 'Block and Fake Report', states: ['block-open', 'report-open'] },
+  { group: 'Activity and chat', slug: 'profile-list-row', name: 'Visitor and Crush rows' },
+  { group: 'Activity and chat', slug: 'conversation-row', name: 'Conversation row' },
+  { group: 'Activity and chat', slug: 'message-bubble', name: 'Message bubble' },
+  { group: 'Activity and chat', slug: 'message-composer', name: 'Message composer' },
+  { group: 'Activity and chat', slug: 'notification-row', name: 'Notification row' },
+  { group: 'Overlays', slug: 'dialog', name: 'Dialog', states: ['open'] },
+  { group: 'Overlays', slug: 'confirm-dialog', name: 'AlertDialog', states: ['open'] },
+  { group: 'Overlays', slug: 'popover', name: 'Popover', states: ['open'] },
+  { group: 'Overlays', slug: 'dropdown-menu', name: 'DropdownMenu', states: ['open'] },
+  { group: 'Overlays', slug: 'tooltip', name: 'Tooltip', states: ['open'] },
+  { group: 'Overlays', slug: 'toast', name: 'Toast' },
+  { group: 'Overlays', slug: 'tabs', name: 'Tabs' },
+  { group: 'States', slug: 'skeleton', name: 'Skeletons' },
+  { group: 'States', slug: 'empty-state', name: 'Empty state' },
+  { group: 'States', slug: 'error-state', name: 'Error state' },
+  { group: 'States', slug: 'inline-alert', name: 'Inline alert' },
+  { group: 'Brand', slug: 'brand', name: 'Wordmark and favicon' },
+];
+
 export const SCREENS: ShowcaseEntry[] = [];
 export const BONUS: ShowcaseEntry[] = [];

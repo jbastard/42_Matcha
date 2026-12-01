@@ -86,6 +86,13 @@ test('in CSS, only @apply is read for utilities, not property names', () => {
   ]);
 });
 
+test('a lone word in a string is a class only on a line about classes', () => {
+  assert.deepEqual(rulesOf("const slug = 'text-link';\n<p className=\"text-link\" />\nconst a = clsx('text-link');"), [
+    'utility with no token',
+    'utility with no token',
+  ]);
+});
+
 test('prose and code words are not utilities', () => {
   assert.deepEqual(rulesOf("import { from } from 'x'; // text to contrast with shadow"), []);
 });
