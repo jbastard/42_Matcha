@@ -25,25 +25,23 @@ Not shipped in the server image or the client bundle.
 
 | Package | Workspace | Purpose | Admissibility |
 |---|---|---|---|
-| `typescript` | client, server, shared, e2e | `tsc` typechecking only; Node strips types at runtime and Vite builds the client | type checker; no validation, accounts or SQL |
-| `@types/node` | server, client, e2e | Node API types for `tsc` (the client's token scripts and Vite config) | type declarations only |
+| `typescript` | client, server, shared | `tsc` typechecking only; Node strips types at runtime and Vite builds the client | type checker; no validation, accounts or SQL |
+| `@types/node` | server, client | Node API types for `tsc` (the client's token scripts and Vite config) | type declarations only |
 | `@types/react`, `@types/react-dom` | client | React API types for `tsc` | type declarations only |
 | `@types/express`, `@types/compression`, `@types/pg` | server | Types of the server's runtime dependencies for `tsc` | type declarations only |
 | `concurrently` | root | Runs the server and Vite in parallel in `npm run dev`, with prefixed logs, stopping both together (`docs/specs/local-development.md`) | process runner; no validation, accounts or SQL |
 | `vite` | client | Dev server with HMR and production build of the SPA (ADR 0002) | bundler; no validation, accounts or SQL |
 | `@vitejs/plugin-react` | client | JSX transform and React Fast Refresh for Vite | build plugin; no validation, accounts or SQL |
 | `tailwindcss` | client | Utility CSS generated at build time from the tokens of `client/src/styles/tokens.css` (`docs/specs/ui-stack.md`) | CSS generator; nothing of it ships but the CSS it emits |
-| `@tailwindcss/node`, `@tailwindcss/oxide` | client | The token lint loads the project's Tailwind theme and extracts class candidates the way Tailwind does, to fail on utilities that no token backs (`docs/specs/design-system-brief.md`, acceptance criterion 5); both already come with `@tailwindcss/vite` | CSS compiler and source scanner; no validation, accounts or SQL |
+| `@tailwindcss/node`, `@tailwindcss/oxide` | client | The token lint loads the project's Tailwind theme and extracts class candidates the way Tailwind does, to fail on utilities that no token backs (`docs/specs/design-system-brief.md`, acceptance criterion 4); both already come with `@tailwindcss/vite` | CSS compiler and source scanner; no validation, accounts or SQL |
 | `@tailwindcss/vite` | client | Runs Tailwind CSS v4 inside the Vite build, with no JavaScript config file | build plugin; no validation, accounts or SQL |
-| `eslint` | client, server, shared, e2e | Lint with `--max-warnings 0` (`docs/specs/testing.md`, R-GEN-01) | static analysis; no validation, accounts or SQL |
-| `@eslint/js` | client, server, shared, e2e | ESLint's recommended JavaScript rules | lint rules only |
-| `typescript-eslint` | client, server, shared, e2e | Parses TypeScript for ESLint and adds its recommended rules | lint parser and rules only |
+| `eslint` | client, server, shared | Lint with `--max-warnings 0` (`docs/specs/testing.md`, R-GEN-01) | static analysis; no validation, accounts or SQL |
+| `@eslint/js` | client, server, shared | ESLint's recommended JavaScript rules | lint rules only |
+| `typescript-eslint` | client, server, shared | Parses TypeScript for ESLint and adds its recommended rules | lint parser and rules only |
 | `eslint-plugin-react-dom` | client | `react-dom/no-dangerously-set-innerhtml` as an error (`docs/specs/security.md`, No HTML sinks) | lint rules only |
 | `eslint-plugin-react-hooks` | client | Rules of Hooks and the React Compiler rules, `recommended` preset (`docs/specs/ui-stack.md`, R-GEN-01) | lint rules only |
 | `eslint-plugin-jsx-a11y-x` | client | Accessibility rules on JSX, `strict` preset (`docs/specs/ui-stack.md`, `docs/specs/design-system-brief.md`) | lint rules only |
 | `globals` | client, server | Browser and Node global names for ESLint | data list only |
-| `@playwright/test` | e2e | Runs the production build on Firefox and Chromium at 375 and 1280 px, and the `/_design` showcase on the Vite dev server at 320, 375, 768 and 1280 px in both colour schemes, and fails on console warnings or errors, page errors and failed requests (R-GEN-01, R-GEN-08, R-GEN-10, `docs/specs/testing.md`, `docs/specs/design-system-brief.md`) | browser test runner; no validation, accounts or SQL |
-| `@axe-core/playwright` | e2e | Runs axe on every `/_design` page and fails on any violation (`docs/specs/design-system-brief.md`, acceptance criterion 3) | accessibility checker; no validation, accounts or SQL |
 
 ## Version notes
 
@@ -52,4 +50,3 @@ Not shipped in the server image or the client bundle.
 - `eslint-plugin-jsx-a11y-x` rather than `eslint-plugin-jsx-a11y` (named in `docs/specs/ui-stack.md`): `eslint-plugin-jsx-a11y` 6.10.2, the latest, declares a peer range up to ESLint 9, so `npm ci` fails peer resolution with ESLint 10, and npm `overrides` do not apply to peer ranges. `eslint-plugin-jsx-a11y-x` is the es-tooling fork with the same rules and presets, declaring ESLint `^9 || ^10`.
 - The root `overrides` raise the `minimatch` of `eslint-plugin-jsx-a11y-x` from 10.2 to 11: 10.2 carries a moderate `npm audit` advisory (GHSA-g3hv-75wg-m249, fixed in 11.0.1) and the plugin only calls `minimatch(name, pattern)`, unchanged in 11.
 - The token lint calls `__unstable__loadDesignSystem` of `@tailwindcss/node`, the API the Tailwind editor tooling uses to tell whether a class produces CSS. It is not covered by semver: a Tailwind upgrade must rerun `npm test -w @matcha/client`, whose lint tests fail if it changes.
-- `@playwright/test` stays on 1.65.1, whose Firefox build 1572 crashes intermittently under axe on `aria-labelledby` (Mozilla bug 2090055, microsoft/playwright#43967); the fix, Firefox build 1575 (microsoft/playwright#43982), ships only in the 1.66 alphas. The `design-firefox-*` projects are disabled until the stable 1.66 ships, tracked in issue #56.

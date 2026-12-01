@@ -66,4 +66,4 @@ Unchanged: seeded users have one photo each, so the backfill gives it position 1
 
 ## Tests
 
-Integration tests (`docs/specs/testing.md`) cover: the backfill order; a new photo taking the last position; positions closing up on delete; promotion of the first photo when the Profile Picture is deleted; `PUT /api/me/photos/order` with a valid list, a missing id, an extra id, a duplicate and the Profile Picture id; display order in `Me` and in a profile. One E2E test uploads two photos in one drop, crops and filters the first, uses the second as is, reorders them by keyboard and sees the order on reload.
+Integration tests (`docs/specs/testing.md`) cover: the backfill order; a new photo taking the last position; positions closing up on delete; promotion of the first photo when the Profile Picture is deleted; `PUT /api/me/photos/order` with a valid list, a missing id, an extra id, a duplicate and the Profile Picture id; display order in `Me` and in a profile. Checked by hand: upload two photos in one drop, crop and filter the first, use the second as is, reorder them by keyboard and see the order on reload.
