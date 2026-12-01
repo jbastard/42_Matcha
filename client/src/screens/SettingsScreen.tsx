@@ -181,9 +181,13 @@ function BlockedList({ users, onUnblock, unblockingId }: SettingsScreenProps['bl
             <p>
               <span className="font-label">{user.firstName}</span> <span className="text-text-muted">@{user.username}</span>
             </p>
-            <p className="text-small text-text-muted">
-              Blocked <time dateTime={user.blockedAt}>{dayAndTime(user.blockedAt)}</time>
-              {user.reported && ', reported as fake'}
+            <p className="flex flex-wrap items-center gap-2xs text-small text-text-muted">
+              <span>
+                Blocked <time dateTime={user.blockedAt}>{dayAndTime(user.blockedAt)}</time>
+              </span>
+              {user.reported && (
+                <span className="rounded-pill border border-border-strong px-2xs text-caption font-label text-text">Reported</span>
+              )}
             </p>
           </div>
           <Button variant="secondary" size="sm" loading={unblockingId === user.id} onClick={() => onUnblock(user.id)}>

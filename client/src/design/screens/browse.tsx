@@ -30,7 +30,7 @@ export function DiscoverPage() {
   return (
     <ScreenFrame slug="discover" visitor={VISITORS.complete}>
       <DiscoverScreen
-        key={state}
+        key={state === 'criteria' ? 'criteria-open' : 'criteria-closed'}
         status={state === 'loading' ? 'loading' : state === 'error' ? 'error' : 'ready'}
         profiles={ready && state !== 'nobody' && state !== 'narrow' ? SUGGESTIONS : []}
         criteria={state === 'narrow' || state === 'criteria' ? NARROW_CRITERIA : DEFAULT_CRITERIA}
@@ -52,7 +52,6 @@ export function SearchPage() {
   return (
     <ScreenFrame slug="search" visitor={VISITORS.complete}>
       <SearchScreen
-        key={state}
         status={status}
         profiles={state === 'results' ? SUGGESTIONS.slice(0, 4) : []}
         criteria={state === 'criteria' ? DEFAULT_CRITERIA : NARROW_CRITERIA}

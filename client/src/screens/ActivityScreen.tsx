@@ -28,7 +28,7 @@ function List({ list, event, now }: { list: ActivityList; event: 'visited' | 'cr
   if (list.status === 'loading') return <ListSkeleton label={event === 'visited' ? 'Loading visitors' : 'Loading Crushes'} />;
   if (list.entries.length === 0) {
     return event === 'visited' ? (
-      <EmptyState icon={Eye} message="No visitors yet. A few more photos might help." />
+      <EmptyState icon={Eye} message="No visitors yet. Anyone who views your profile shows up here." />
     ) : (
       <EmptyState icon={Heart} message="No crushes yet. Go say hi." />
     );

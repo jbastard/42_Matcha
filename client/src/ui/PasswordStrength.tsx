@@ -11,9 +11,8 @@ const LEVELS = [
 
 export function strengthLevel(password: string): number {
   if (password.length < MIN_PASSWORD_LENGTH) return 0;
-  const variety = [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z\d]/].filter((pattern) => pattern.test(password)).length;
-  if (password.length >= 16 || (password.length >= 12 && variety >= 3)) return 3;
-  return password.length >= 12 || variety >= 3 ? 2 : 1;
+  if (password.length < 14) return 1;
+  return password.length < 20 ? 2 : 3;
 }
 
 export function PasswordStrength({ password }: { password: string }) {
@@ -30,10 +29,9 @@ export function PasswordStrength({ password }: { password: string }) {
         ))}
       </div>
       <p className="text-small text-text-muted">
-        {password !== '' && (
-          <span className={clsx('font-label', text)}>{label}. </span>
-        )}
-        At least {MIN_PASSWORD_LENGTH} characters. Avoid common words and your own names.
+        {password !== '' && <span className={clsx('font-label', text)}>{label}. </span>}
+        At least {MIN_PASSWORD_LENGTH} characters; longer is stronger. Avoid common words, your username, your names and
+        your email.
       </p>
     </div>
   );

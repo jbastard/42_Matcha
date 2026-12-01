@@ -15,8 +15,8 @@ export function LandingScreen() {
           Meet people who like what you like.
         </h1>
         <p className="max-w-prose text-lead text-text-muted">
-          Matcha suggests profiles near you, ranked by Common Tags and popularity. Free, simple, and nobody messages you
-          without a mutual Crush.
+          Matcha suggests profiles near you, ranked by Common Tags and Popularity Score. Nobody can message you without a
+          mutual Crush.
         </p>
         <div className="flex flex-wrap gap-xs">
           <ButtonLink to="/register">Sign up</ButtonLink>

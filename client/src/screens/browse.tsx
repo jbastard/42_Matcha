@@ -29,6 +29,10 @@ export function activeCriteriaCount(criteria: Criteria): number {
   ].filter(Boolean).length;
 }
 
+export function criteriaKey(criteria: Criteria): string {
+  return JSON.stringify(criteria);
+}
+
 function age(value: number): string {
   return value === 99 ? '99+' : String(value);
 }
@@ -50,7 +54,6 @@ export type CriteriaFormProps = {
   onTagQueryChange: (query: string) => void;
   errors?: FieldErrors<keyof Criteria>;
   applying?: boolean;
-  applyLabel?: string;
 };
 
 export function CriteriaForm({
@@ -61,7 +64,6 @@ export function CriteriaForm({
   onTagQueryChange,
   errors = {},
   applying = false,
-  applyLabel = 'Apply',
 }: CriteriaFormProps) {
   const [values, setValues] = useState(criteria);
 
@@ -125,7 +127,7 @@ export function CriteriaForm({
           Reset
         </Button>
         <Button type="submit" loading={applying}>
-          {applyLabel}
+          Apply
         </Button>
       </div>
     </form>

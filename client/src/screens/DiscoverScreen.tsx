@@ -4,7 +4,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { ErrorState } from '../ui/ErrorState.tsx';
 import type { Criteria, ProfileCardData, Sort } from '../ui/types.ts';
-import { activeCriteriaCount, CriteriaForm, type CriteriaFormProps, SortControl } from './browse.tsx';
+import { activeCriteriaCount, CriteriaForm, type CriteriaFormProps, criteriaKey, SortControl } from './browse.tsx';
 import { LoadMore, PageTitle, ProfileGrid, ProfileGridSkeleton } from './parts.tsx';
 
 export type ListStatus = 'loading' | 'error' | 'ready';
@@ -39,7 +39,7 @@ function Results({ status, profiles, criteria, onRetry, retrying, onLoadMore, lo
         }
       />
     ) : (
-      <EmptyState icon={UsersRound} message="Nobody new around you yet. Check back soon, people join every day." />
+      <EmptyState icon={UsersRound} message="Nobody new around you yet. Check back later." />
     );
   }
   return (
@@ -69,7 +69,7 @@ export function DiscoverScreen(props: DiscoverScreenProps) {
               </Button>
             }
           >
-            <CriteriaForm criteria={criteria} {...criteriaForm} />
+            <CriteriaForm key={criteriaKey(criteria)} criteria={criteria} {...criteriaForm} />
           </Dialog>
         </div>
       </PageTitle>

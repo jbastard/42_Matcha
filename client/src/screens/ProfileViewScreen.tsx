@@ -105,7 +105,7 @@ export function ProfileViewScreen(props: ProfileViewScreenProps) {
             />
             {relation.connected && chatPath && (
               <ButtonLink to={chatPath} variant="secondary" icon={MessageCircle}>
-                Chat
+                Message
               </ButtonLink>
             )}
           </div>
