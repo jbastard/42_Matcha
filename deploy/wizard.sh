@@ -259,8 +259,9 @@ backup_key_reads() {
 	done
 }
 backup_key_cannot_write() {
-	rsync --dry-run -e "$(backup_rsync_ssh)" "$WORK/known_hosts" "$DEPLOY_USER@$DEPLOY_HOST:backups/" 2>&1 |
-		grep -qF 'sending to read-only server is not allowed'
+	local output
+	output=$(rsync --dry-run -e "$(backup_rsync_ssh)" "$WORK/known_hosts" "$DEPLOY_USER@$DEPLOY_HOST:backups/" 2>&1) && return 1
+	[[ "$output" == *'sending to read-only server is not allowed'* ]]
 }
 
 gh_ready() { gh auth status >/dev/null 2>&1; }
