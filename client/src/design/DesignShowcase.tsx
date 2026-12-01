@@ -1,7 +1,7 @@
-import { Link, Outlet, Route, Routes, useParams } from 'react-router';
+import { Link, Navigate, Outlet, Route, Routes, useParams } from 'react-router';
 import { ShellPage } from './components/ShellPage.tsx';
 import { DesignIndex } from './DesignIndex.tsx';
-import { COMPONENT_PAGES } from './pages.ts';
+import { COMPONENT_PAGES, SCREEN_PAGES } from './pages.ts';
 
 function DesignLayout() {
   return (
@@ -26,6 +26,12 @@ function DesignLayout() {
   );
 }
 
+function ScreenRoute() {
+  const { slug = '' } = useParams();
+  const Page = SCREEN_PAGES[slug];
+  return Page ? <Page /> : <Navigate to="/_design" replace />;
+}
+
 function ComponentRoute() {
   const { slug = '' } = useParams();
   const Page = COMPONENT_PAGES[slug];
@@ -36,6 +42,7 @@ export default function DesignShowcase() {
   return (
     <Routes>
       <Route path="components/shell" element={<ShellPage />} />
+      <Route path="screens/:slug" element={<ScreenRoute />} />
       <Route element={<DesignLayout />}>
         <Route index element={<DesignIndex />} />
         <Route path="components/:slug" element={<ComponentRoute />} />
