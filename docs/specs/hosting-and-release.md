@@ -1,6 +1,6 @@
 # Hosting and release
 
-How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose, shared with Blackjack) and how a pushed tag becomes a deployment. The serving model follows ADR 0007 and the edge proxy ADR 0009; the process model follows ADR 0005; migrations follow ADR 0003. Steps only a human can perform are delivered later as a wizard (`mattpocock-skills:wizard`).
+How Matcha runs on the OVH VPS (Debian 13, 4 vCPU, 7.6 GiB RAM, Docker + Compose, shared with Blackjack) and how a pushed tag becomes a deployment. The serving model follows ADR 0007 and the edge proxy ADR 0009; the process model follows ADR 0005; migrations follow ADR 0003. Steps only a human can perform run through the wizard `deploy/wizard.sh` (`mattpocock-skills:wizard`), started from the repository root on the operator's machine.
 
 ## Topology
 
@@ -68,13 +68,16 @@ Cutting a release goes through a project skill, `.claude/skills/release/SKILL.md
 
 - User `matcha` in the `docker` group, which is root-equivalent; accepted as for `blackjack`.
 - GHCR packages are public (the repository is), so the VPS needs no registry token.
-- GitHub holds only the deploy key, host, user and `known_hosts`, scoped to the `production` Environment.
+- GitHub holds only the deploy key, host, user and `known_hosts`, scoped to the `production` Environment. The Environment variable `DEPLOY_KEY_PUBLIC` holds the public half of the deploy key; only the wizard reads it, to detect an interrupted rotation.
+- Rotating the deploy key goes through the wizard: the new key is authorized next to the current one, stored in GitHub, then the older key is removed from the host.
 
 ## Human-only steps (wizard input)
 
+`deploy/wizard.sh` covers steps 2 to 7 and the backup timer of step 8. It opens with a read-only scan of the host, skips the stages already done, and checks each stage before the next.
+
 1. Done on 2026-11-30: Valheim removed, `proxy` network and `/opt/traefik` created, Blackjack moved behind Traefik, `gamble.dishaah.fr` serving a Traefik certificate.
 2. Reboot the host if `/var/run/reboot-required` exists (unattended upgrades never reboot it).
-3. Create user `matcha` (docker group), `/opt/matcha` and `data/` directories, install `deploy.sh`.
+3. Create user `matcha` (docker group), `/opt/matcha` and `data/` directories, install `deploy.sh`; add `matcha` to sshd `AllowUsers`, which lists the users allowed to log in.
 4. Generate the deploy key (forced command) and the backup key (`rrsync -ro`); store the deploy key, host, user and `known_hosts` in the `production` Environment.
 5. Write `/opt/matcha/.env` from `.env.example`.
 6. Add the `matcha.dishaah.fr` A and AAAA records.
