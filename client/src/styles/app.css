@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  body {
+    @apply bg-background font-body text-body text-text antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading font-strong;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+}
