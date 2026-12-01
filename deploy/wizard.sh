@@ -234,7 +234,8 @@ backup_key_reads() {
   rsync --dry-run --recursive -e "$(backup_rsync_ssh)" "$DEPLOY_USER@$DEPLOY_HOST:backups/" "$WORK/pull/" >/dev/null
 }
 backup_key_cannot_write() {
-  ! rsync --dry-run -e "$(backup_rsync_ssh)" "$WORK/known_hosts" "$DEPLOY_USER@$DEPLOY_HOST:backups/" >/dev/null 2>&1
+  rsync --dry-run -e "$(backup_rsync_ssh)" "$WORK/known_hosts" "$DEPLOY_USER@$DEPLOY_HOST:backups/" 2>&1 |
+    grep -qF 'sending to read-only server is not allowed'
 }
 
 gh_ready() { gh auth status >/dev/null 2>&1; }
@@ -305,16 +306,29 @@ sshd_allows_matcha() {
     END { exit !(allowed || !found) }'
 }
 
-authorized_line() {
-  remote "sudo -n grep -F ' $1' /home/$DEPLOY_USER/.ssh/authorized_keys" 2>/dev/null | grep -qF "$2"
+authorized_lines() {
+  remote "sudo -n grep -F ' $1' /home/$DEPLOY_USER/.ssh/authorized_keys" 2>/dev/null
 }
-deploy_key_installed() { authorized_line "$DEPLOY_KEY_COMMENT" "restrict,command=\"$APP_DIR/deploy.sh\" "; }
+authorized_line() { authorized_lines "$1" | grep -qF "$2"; }
 backup_key_installed() { authorized_line "$BACKUP_KEY_COMMENT" "restrict,command=\"rrsync -ro $APP_DIR/data\" "; }
+deploy_key_line() { printf 'restrict,command="%s/deploy.sh" %s %s' "$APP_DIR" "$1" "$DEPLOY_KEY_COMMENT"; }
+deploy_key_published() { gh variable get DEPLOY_KEY_PUBLIC --repo "$REPO" --env "$ENVIRONMENT" 2>/dev/null; }
+
+deploy_key_in_sync() {
+  local lines published
+  lines=$(authorized_lines "$DEPLOY_KEY_COMMENT") || return 1
+  published=$(deploy_key_published) || return 1
+  [[ -n "$published" && "$lines" == "$(deploy_key_line "$published")" ]] && secrets_ok
+}
+
+environment_policies() {
+  gh api "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" \
+    --jq '.branch_policies[] | "\(.id) \(.type):\(.name)"'
+}
 
 environment_ok() {
   gh api "repos/$REPO/environments/$ENVIRONMENT" --jq '.deployment_branch_policy.custom_branch_policies' 2>/dev/null | grep -qx true &&
-    gh api "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" \
-      --jq '.branch_policies[] | select(.type == "tag") | .name' 2>/dev/null | grep -qxF 'v*'
+    [[ "$(environment_policies 2>/dev/null | cut -d' ' -f2-)" == 'tag:v*' ]]
 }
 
 secrets_ok() {
@@ -334,10 +348,14 @@ grep -qE '^DATABASE_URL=postgres://[^@]+@db:5432/' "\$file"
 EOF
 }
 
-dns_ok() {
-  [[ "$(dig +short @1.1.1.1 "$DOMAIN" A)" == "$EXPECTED_A" &&
-     "$(dig +short @1.1.1.1 "$DOMAIN" AAAA)" == "$EXPECTED_AAAA" ]]
+resolves_to() {
+  local type="$1" expected="$2" resolver
+  for resolver in "" "@1.1.1.1"; do
+    [[ "$(dig +short ${resolver:+"$resolver"} "$DOMAIN" "$type" | grep -v '\.$')" == "$expected" ]] && return 0
+  done
+  return 1
 }
+dns_ok() { resolves_to A "$EXPECTED_A" && resolves_to AAAA "$EXPECTED_AAAA"; }
 
 tag_pushed() { [[ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]]; }
 
@@ -405,9 +423,8 @@ report "reboot pending" reboot_pending
 report "user $DEPLOY_USER and $APP_DIR layout" layout_ok
 report "deploy.sh, common.sh, backup.sh match main" scripts_match
 report "sshd lets $DEPLOY_USER log in" sshd_allows_matcha
-report "deploy key installed" deploy_key_installed
 report "GitHub Environment $ENVIRONMENT, v* tags only" environment_ok
-report "deploy secrets in $ENVIRONMENT" secrets_ok
+report "deploy key on host matches $ENVIRONMENT secrets" deploy_key_in_sync
 report "backup key installed" backup_key_installed
 report "$APP_DIR/.env written" env_file_ok
 report "DNS A and AAAA for $DOMAIN" dns_ok
@@ -465,7 +482,28 @@ verify "deploy.sh, common.sh and backup.sh on the host match main" scripts_match
 verify "$DEPLOY_USER can run docker" remote "sudo -n -u $DEPLOY_USER docker info --format '{{.ServerVersion}}' >/dev/null"
 pause
 
-stage "SSH login for $DEPLOY_USER and the deploy key"
+stage "GitHub Environment $ENVIRONMENT"
+if environment_ok; then
+  ok "Environment $ENVIRONMENT exists and only v* tags may deploy"
+else
+  say "Creates the Environment with a custom deployment policy that allows only tags matching v*."
+  confirm "Create or update Environment $ENVIRONMENT on $REPO?" || { warn "Stopped before the Environment."; exit 1; }
+  gh api -X PUT "repos/$REPO/environments/$ENVIRONMENT" --input - >/dev/null <<<'{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+  if ! environment_policies | cut -d' ' -f2- | grep -qxF 'tag:v*'; then
+    gh api -X POST "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" -f name='v*' -f type=tag >/dev/null
+  fi
+  while read -r id policy; do
+    [[ "$policy" == 'tag:v*' ]] && continue
+    if confirm "Remove the extra deployment policy $policy from $ENVIRONMENT?"; then
+      gh api -X DELETE "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies/$id"
+    fi
+  done < <(environment_policies)
+fi
+verify "Environment $ENVIRONMENT restricted to v* tags only" environment_ok
+note "https://github.com/$REPO/settings/environments shows it under \"Selected branches and tags\"."
+pause
+
+stage "SSH login for $DEPLOY_USER, deploy key and secrets"
 if sshd_allows_matcha; then
   ok "sshd already lets $DEPLOY_USER log in"
 else
@@ -482,66 +520,64 @@ EOF
 fi
 verify "sshd lets $DEPLOY_USER log in" sshd_allows_matcha
 DEPLOY_KEY=""
-if deploy_key_installed && secrets_ok; then
-  ok "deploy key installed and its secrets already in GitHub"
+if deploy_key_in_sync; then
+  ok "the host's only deploy key is the one stored in $ENVIRONMENT"
   if confirm "Rotate the deploy key anyway?"; then DEPLOY_KEY="$WORK/deploy_key"; fi
 else
   DEPLOY_KEY="$WORK/deploy_key"
 fi
 if [[ -n "$DEPLOY_KEY" ]]; then
   ssh-keygen -q -t ed25519 -N '' -C "$DEPLOY_KEY_COMMENT" -f "$DEPLOY_KEY"
+  DEPLOY_KEY_PUBLIC=$(cut -d' ' -f1,2 "$DEPLOY_KEY.pub")
   say "A new ed25519 key was generated in a temporary directory; it is deleted when the wizard exits."
+  say "It is added next to any current deploy key, which is removed only once GitHub holds the new one."
   apply_on_host "Authorize it for $DEPLOY_USER, forced to $APP_DIR/deploy.sh" \
-    USER_NAME="$DEPLOY_USER" COMMENT="$DEPLOY_KEY_COMMENT" \
-    LINE="restrict,command=\"$APP_DIR/deploy.sh\" $(cut -d' ' -f1,2 "$DEPLOY_KEY.pub") $DEPLOY_KEY_COMMENT" <<'EOF'
+    USER_NAME="$DEPLOY_USER" LINE="$(deploy_key_line "$DEPLOY_KEY_PUBLIC")" <<'EOF'
 home=$(getent passwd "$USER_NAME" | cut -d: -f6)
 install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 "$home/.ssh"
 file="$home/.ssh/authorized_keys"
 touch "$file"
+{ cat "$file"; grep -qxF "$LINE" "$file" || printf '%s\n' "$LINE"; } >"$file.new"
+install -o "$USER_NAME" -g "$USER_NAME" -m 600 "$file.new" "$file"
+rm -f "$file.new"
+EOF
+  verify "the key reaches deploy.sh status" deploy_key_reaches_status
+  verify "any other command is refused with usage (exit 64)" deploy_key_is_forced
+  confirm "Store the private key as DEPLOY_SSH_KEY in $ENVIRONMENT?" || { warn "Stopped before the secret; the next run starts the key over."; exit 1; }
+  gh secret set DEPLOY_SSH_KEY --repo "$REPO" --env "$ENVIRONMENT" <"$DEPLOY_KEY"
+  gh variable set DEPLOY_KEY_PUBLIC --repo "$REPO" --env "$ENVIRONMENT" --body "$DEPLOY_KEY_PUBLIC"
+  WRITTEN_SECRET+=(DEPLOY_SSH_KEY)
+  apply_on_host "Remove every other deploy key from $DEPLOY_USER" \
+    USER_NAME="$DEPLOY_USER" COMMENT="$DEPLOY_KEY_COMMENT" LINE="$(deploy_key_line "$DEPLOY_KEY_PUBLIC")" <<'EOF'
+file="$(getent passwd "$USER_NAME" | cut -d: -f6)/.ssh/authorized_keys"
 { grep -vF " $COMMENT" "$file" || true; printf '%s\n' "$LINE"; } >"$file.new"
 install -o "$USER_NAME" -g "$USER_NAME" -m 600 "$file.new" "$file"
 rm -f "$file.new"
 EOF
-  verify "deploy key installed with its forced command" deploy_key_installed
-  verify "the key reaches deploy.sh status" deploy_key_reaches_status
-  verify "any other command is refused with usage (exit 64)" deploy_key_is_forced
 fi
-pause
-
-stage "GitHub Environment $ENVIRONMENT and its secrets"
-if environment_ok; then
-  ok "Environment $ENVIRONMENT exists and only v* tags may deploy"
-else
-  say "Creates the Environment with a custom deployment policy, then allows tags matching v*."
-  confirm "Create or update Environment $ENVIRONMENT on $REPO?" || { warn "Stopped before the Environment."; exit 1; }
-  gh api -X PUT "repos/$REPO/environments/$ENVIRONMENT" --input - >/dev/null <<<'{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
-  if ! gh api "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" --jq '.branch_policies[] | select(.type == "tag") | .name' | grep -qxF 'v*'; then
-    gh api -X POST "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" -f name='v*' -f type=tag >/dev/null
-  fi
-fi
-verify "Environment $ENVIRONMENT restricted to v* tags" environment_ok
-open_url "https://github.com/$REPO/settings/environments"
-note "The page shows the Environment and its \"Selected branches and tags\" rule if you want to look."
-if [[ -n "$DEPLOY_KEY" ]]; then
-  say "DEPLOY_KNOWN_HOSTS comes from the host's own key files, read over your trusted SSH session:"
-  sed 's/^/    /' "$WORK/known_hosts"
-  confirm "Set ${DEPLOY_SECRETS[*]} in $ENVIRONMENT?" || { warn "Stopped before the secrets."; exit 1; }
-  gh secret set DEPLOY_SSH_KEY --repo "$REPO" --env "$ENVIRONMENT" <"$DEPLOY_KEY"
+say "DEPLOY_HOST, DEPLOY_USER and DEPLOY_KNOWN_HOSTS come from this run's scan; the known hosts are the host's own key files:"
+sed 's/^/    /' "$WORK/known_hosts"
+if confirm "Set them in $ENVIRONMENT (GitHub never shows stored values, so they are rewritten)?"; then
   gh secret set DEPLOY_HOST --repo "$REPO" --env "$ENVIRONMENT" --body "$DEPLOY_HOST"
   gh secret set DEPLOY_USER --repo "$REPO" --env "$ENVIRONMENT" --body "$DEPLOY_USER"
   gh secret set DEPLOY_KNOWN_HOSTS --repo "$REPO" --env "$ENVIRONMENT" <"$WORK/known_hosts"
-  WRITTEN_SECRET+=("${DEPLOY_SECRETS[@]}")
+  WRITTEN_SECRET+=(DEPLOY_HOST DEPLOY_USER DEPLOY_KNOWN_HOSTS)
 fi
-verify "${DEPLOY_SECRETS[*]} set in $ENVIRONMENT" secrets_ok
+verify "the host's only deploy key matches $ENVIRONMENT, and ${DEPLOY_SECRETS[*]} are set" deploy_key_in_sync
 pause
 
 stage "Read-only backup key (rrsync)"
 ask BACKUP_KEY "Private key path for pulling backups, on this machine:"
 [[ -n "$BACKUP_KEY" ]] || BACKUP_KEY="$HOME/.ssh/matcha_backup_pull"
+BACKUP_KEY=${BACKUP_KEY/#\~/$HOME}
 write_env BACKUP_KEY "$BACKUP_KEY"
 if [[ ! -f "$BACKUP_KEY" ]]; then
+  mkdir -p "$(dirname "$BACKUP_KEY")"
   ssh-keygen -q -t ed25519 -N '' -C "$BACKUP_KEY_COMMENT" -f "$BACKUP_KEY"
   ok "generated $BACKUP_KEY"
+elif [[ ! -f "$BACKUP_KEY.pub" ]]; then
+  ssh-keygen -y -f "$BACKUP_KEY" >"$BACKUP_KEY.pub"
+  ok "rebuilt $BACKUP_KEY.pub from the private key"
 fi
 if backup_key_installed && remote "sudo -n grep -qF $(printf '%q' "$(cut -d' ' -f2 "$BACKUP_KEY.pub")") /home/$DEPLOY_USER/.ssh/authorized_keys"; then
   ok "backup key already installed"
@@ -615,7 +651,7 @@ else
   step "Leave the other entries, $NEIGHBOUR included, untouched."
   pause "Press Enter once both entries are saved (propagation can take a few minutes)."
 fi
-verify "$DOMAIN resolves to $EXPECTED_A and $EXPECTED_AAAA (checked on 1.1.1.1)" dns_ok
+verify "$DOMAIN resolves to $EXPECTED_A and $EXPECTED_AAAA" dns_ok
 pause
 
 stage "Release v$VERSION"
@@ -633,9 +669,11 @@ verify "tag v$VERSION is on origin" tag_pushed
 pause
 
 stage "Make the GHCR package public"
+PACKAGE_WAS_PRIVATE=""
 if ghcr_public; then
   ok "matcha-app:$VERSION is already pullable without a token"
 else
+  PACKAGE_WAS_PRIVATE=1
   open_url "https://github.com/users/${GHCR_REPO%%/*}/packages/container/${GHCR_REPO#*/}/settings"
   step "Scroll to Danger Zone, click Change visibility, choose Public."
   step "Type the package name (${GHCR_REPO#*/}) to confirm."
@@ -643,8 +681,12 @@ else
   pause "Press Enter once the package is public."
 fi
 verify "matcha-app:$VERSION pullable anonymously" ghcr_public
-step "Back in /release, accept its offer to rerun the failed deploy job (gh run rerun <id> --failed)."
-pause "Press Enter once /release reports the run and /health."
+if [[ -n "$PACKAGE_WAS_PRIVATE" ]] && ! health_ok; then
+  step "Back in /release, accept its offer to rerun the failed deploy job (gh run rerun <id> --failed)."
+  pause "Press Enter once /release reports the run and /health."
+else
+  pause
+fi
 
 stage "Check the live site"
 verify "https://$DOMAIN/health answers {\"status\":\"ok\",\"version\":\"$VERSION\"} with a valid certificate" health_ok
