@@ -1,4 +1,14 @@
 import type { ComponentType } from 'react';
+import { CompletionPage, GalleryPage, LinkedPage, OAuthLogInPage, OAuthSignUpPage } from './bonus/account.tsx';
+import { CallChatPage, IncomingPage, OverlayPage } from './bonus/calls.tsx';
+import { MapEntryPage, MapPage } from './bonus/map.tsx';
+import {
+  MeetupChatPage,
+  MeetupNotesPage,
+  MeetupProfilePage,
+  MeetupTabPage,
+  ProposalPage,
+} from './bonus/meetups.tsx';
 import { BadgePage, ButtonPage, IconButtonPage, TextLinkPage } from './components/actions.tsx';
 import {
   ConversationRowPage,
@@ -128,4 +138,22 @@ export const SCREEN_PAGES: Record<string, ComponentType> = {
   conversation: ConversationPage,
   notifications: NotificationsPage,
   missing: MissingPage,
+};
+
+export const BONUS_PAGES: Record<string, ComponentType> = {
+  map: MapPage,
+  mapentry: MapEntryPage,
+  proposal: ProposalPage,
+  meetupchat: MeetupChatPage,
+  meetupprofile: MeetupProfilePage,
+  meetuptab: MeetupTabPage,
+  meetupnotes: MeetupNotesPage,
+  gallery: GalleryPage,
+  oauthlogin: OAuthLogInPage,
+  oauthsignup: OAuthSignUpPage,
+  completion: CompletionPage,
+  linked: LinkedPage,
+  callchat: CallChatPage,
+  incoming: IncomingPage,
+  overlay: OverlayPage,
 };

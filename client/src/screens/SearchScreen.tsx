@@ -2,7 +2,7 @@ import { SearchX } from 'lucide-react';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { ErrorState } from '../ui/ErrorState.tsx';
 import type { Criteria, ProfileCardData, Sort } from '../ui/types.ts';
-import { CriteriaForm, type CriteriaFormProps, criteriaKey, SortControl } from './browse.tsx';
+import { CriteriaForm, type CriteriaFormProps, criteriaKey, MapButton, SortControl } from './browse.tsx';
 import type { ListStatus } from './DiscoverScreen.tsx';
 import { LoadMore, PageTitle, ProfileGrid, ProfileGridSkeleton } from './parts.tsx';
 
@@ -17,6 +17,7 @@ type SearchScreenProps = {
   retrying?: boolean;
   onLoadMore?: () => void;
   loadingMore?: boolean;
+  mapSearch?: string;
 };
 
 function Results({ status, profiles, onRetry, retrying, onLoadMore, loadingMore }: SearchScreenProps & { status: ListStatus }) {
@@ -34,7 +35,7 @@ function Results({ status, profiles, onRetry, retrying, onLoadMore, loadingMore 
 }
 
 export function SearchScreen(props: SearchScreenProps) {
-  const { status, criteria, sort, onSortChange, criteriaForm } = props;
+  const { status, criteria, sort, onSortChange, criteriaForm, mapSearch } = props;
   const form = (
     <section aria-labelledby="search-criteria" className="flex flex-col gap-sm self-start rounded-card bg-surface p-md shadow-card">
       <h2 id="search-criteria" className="text-heading">
@@ -45,7 +46,7 @@ export function SearchScreen(props: SearchScreenProps) {
   );
   return (
     <div className="flex flex-col gap-md">
-      <PageTitle title="Search" />
+      <PageTitle title="Search">{mapSearch !== undefined && <MapButton search={mapSearch} />}</PageTitle>
       {status === 'idle' ? (
         <div className="w-full max-w-prose">{form}</div>
       ) : (

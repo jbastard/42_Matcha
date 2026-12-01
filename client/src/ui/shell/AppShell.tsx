@@ -19,6 +19,7 @@ type AppShellProps = {
   now?: Date;
   toasts?: ReactNode;
   onboardingGate?: boolean;
+  withMap?: boolean;
   children: ReactNode;
 };
 
@@ -32,6 +33,7 @@ export function AppShell({
   now,
   toasts,
   onboardingGate = false,
+  withMap = false,
   children,
 }: AppShellProps) {
   const complete = visitor.state === 'complete';
@@ -53,6 +55,7 @@ export function AppShell({
             onNotificationsOpen={onNotificationsOpen}
             notificationsOpen={notificationsOpen}
             now={now}
+            withMap={withMap}
           />
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-content flex-1 px-sm py-md md:py-xl">
             {onboardingGate && (

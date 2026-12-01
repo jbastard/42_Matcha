@@ -77,4 +77,20 @@ export const SCREENS: ShowcaseEntry[] = [
   { group: 'Activity and chat', slug: 'notifications', name: 'Notifications', states: ['list', 'empty', 'loading'] },
   { group: 'Other', slug: 'missing', name: 'Not found', states: ['default'] },
 ];
-export const BONUS: ShowcaseEntry[] = [];
+export const BONUS: ShowcaseEntry[] = [
+  { group: 'Map', slug: 'map', name: 'Map', states: ['markers', 'loading', 'nobody', 'capped', 'error', 'preview', 'gone', 'criteria'] },
+  { group: 'Map', slug: 'mapentry', name: 'Map button on Discover and Search', states: ['discover', 'search'] },
+  { group: 'Meetups', slug: 'proposal', name: 'Meetup proposal', states: ['empty', 'places', 'errors'] },
+  { group: 'Meetups', slug: 'meetupchat', name: 'Meetup card in Conversation', states: ['sent', 'received', 'accepted', 'none'] },
+  { group: 'Meetups', slug: 'meetupprofile', name: 'Meetup on Profile view', states: ['propose', 'open'] },
+  { group: 'Meetups', slug: 'meetuptab', name: 'Meetups tab of Activity', states: ['lists', 'empty', 'loading'] },
+  { group: 'Meetups', slug: 'meetupnotes', name: 'Meetup and missed call notifications', states: ['list'] },
+  { group: 'Gallery', slug: 'gallery', name: 'Gallery', states: ['some', 'full', 'rejected', 'editor'] },
+  { group: 'OAuth', slug: 'oauthlogin', name: 'Log in with a provider', states: ['buttons', 'unverified', 'cancelled', 'expired', 'unavailable'] },
+  { group: 'OAuth', slug: 'oauthsignup', name: 'Sign up with a provider', states: ['buttons'] },
+  { group: 'OAuth', slug: 'completion', name: 'Complete sign-up', states: ['form', 'errors', 'expired', 'sent'] },
+  { group: 'OAuth', slug: 'linked', name: 'Linked accounts in Settings', states: ['mixed', 'linked', 'passwordless', 'taken'] },
+  { group: 'Calls', slug: 'callchat', name: 'Call buttons in Conversation', states: ['available', 'offline'] },
+  { group: 'Calls', slug: 'incoming', name: 'Incoming call', states: ['audio', 'video'] },
+  { group: 'Calls', slug: 'overlay', name: 'Call overlay', states: ['outgoing', 'connecting', 'audio', 'video', 'camera', 'ended', 'missed', 'failed', 'busy'] },
+];

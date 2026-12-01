@@ -16,6 +16,12 @@ export const DESTINATIONS = [
   { to: '/activity', label: 'Activity' },
 ];
 
+const MAP_DESTINATION = { to: '/map', label: 'Map' };
+
+function destinationsOf(withMap: boolean) {
+  return withMap ? [...DESTINATIONS.slice(0, 2), MAP_DESTINATION, ...DESTINATIONS.slice(2)] : DESTINATIONS;
+}
+
 type HeaderProps = {
   visitor: Visitor;
   onLogout: () => void;
@@ -24,6 +30,7 @@ type HeaderProps = {
   onNotificationsOpen: () => void;
   notificationsOpen?: boolean;
   now?: Date;
+  withMap?: boolean;
 };
 
 function LogoutButtons({ onLogout, loggingOut }: Pick<HeaderProps, 'onLogout' | 'loggingOut'>) {
@@ -49,6 +56,7 @@ export function Header({
   onNotificationsOpen,
   notificationsOpen,
   now,
+  withMap = false,
 }: HeaderProps) {
   return (
     <header className="sticky top-none z-30 border-b border-border bg-surface">
@@ -57,7 +65,7 @@ export function Header({
         {visitor.state === 'complete' && (
           <nav aria-label="Main" className="ml-sm hidden md:block">
             <ul className="flex gap-3xs">
-              {DESTINATIONS.map(({ to, label }) => (
+              {destinationsOf(withMap).map(({ to, label }) => (
                 <li key={to}>
                   <NavLink
                     to={to}

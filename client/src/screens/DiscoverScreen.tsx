@@ -4,7 +4,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { ErrorState } from '../ui/ErrorState.tsx';
 import type { Criteria, ProfileCardData, Sort } from '../ui/types.ts';
-import { activeCriteriaCount, CriteriaForm, type CriteriaFormProps, criteriaKey, SortControl } from './browse.tsx';
+import { activeCriteriaCount, CriteriaForm, type CriteriaFormProps, criteriaKey, MapButton, SortControl } from './browse.tsx';
 import { LoadMore, PageTitle, ProfileGrid, ProfileGridSkeleton } from './parts.tsx';
 
 export type ListStatus = 'loading' | 'error' | 'ready';
@@ -22,6 +22,7 @@ type DiscoverScreenProps = {
   retrying?: boolean;
   onLoadMore?: () => void;
   loadingMore?: boolean;
+  mapSearch?: string;
 };
 
 function Results({ status, profiles, criteria, onRetry, retrying, onLoadMore, loadingMore, onReset }: DiscoverScreenProps & { onReset: () => void }) {
@@ -51,12 +52,13 @@ function Results({ status, profiles, criteria, onRetry, retrying, onLoadMore, lo
 }
 
 export function DiscoverScreen(props: DiscoverScreenProps) {
-  const { criteria, sort, onSortChange, criteriaForm, criteriaOpen, onCriteriaOpenChange } = props;
+  const { criteria, sort, onSortChange, criteriaForm, criteriaOpen, onCriteriaOpenChange, mapSearch } = props;
   const count = activeCriteriaCount(criteria);
   return (
     <div className="flex flex-col gap-md">
       <PageTitle title="Discover">
         <div className="flex flex-wrap items-end gap-xs">
+          {mapSearch !== undefined && <MapButton search={mapSearch} />}
           <SortControl sort={sort} onChange={onSortChange} />
           <Dialog
             title="Criteria"
