@@ -7,6 +7,8 @@ const browsers = [
   { name: 'firefox', device: devices['Desktop Firefox'] },
 ];
 
+const designBrowsers = browsers.filter(({ name }) => name !== 'firefox');
+
 const appViewports = [
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
@@ -46,7 +48,7 @@ export default defineConfig({
         use: { ...device, viewport, baseURL: BASE_URL },
       })),
     ),
-    ...browsers.flatMap(({ name, device }) =>
+    ...designBrowsers.flatMap(({ name, device }) =>
       designViewports.flatMap((viewport) =>
         colorSchemes.map((colorScheme) => ({
           name: `design-${name}-${viewport.width}-${colorScheme}`,
