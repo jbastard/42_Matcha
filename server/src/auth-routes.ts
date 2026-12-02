@@ -7,7 +7,7 @@ import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 import type { Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
-import { consumeToken, issueToken } from './one-time-tokens.ts';
+import { consumeToken, deleteTokensOf, issueToken } from './one-time-tokens.ts';
 import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPassword } from './password.ts';
 import type { createRateLimiter } from './rate-limit.ts';
 import { clearSessionCookie, requireAuth, setSessionCookie } from './session-middleware.ts';
@@ -15,6 +15,7 @@ import { sessionPayload } from './session-routes.ts';
 import { deleteSession, deleteSessionsOf, insertSession } from './sessions.ts';
 import { generateToken } from './tokens.ts';
 import {
+  applyPendingEmail,
   deleteStaleUnverified,
   findCredentials,
   findByEmail,
@@ -265,6 +266,38 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
     }
   };
 
+  const confirmEmailChange: ApiHandler<'POST /api/auth/email-change/confirm'> = async (req, res) => {
+    const parsed = validateVerify(req.body);
+    if (!parsed.ok) {
+      res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      return;
+    }
+    let changed: { previousEmail: string; firstName: string; newEmail: string } | null;
+    try {
+      changed = await db.transaction(async (tx) => {
+        const userId = await consumeToken(tx, { token: parsed.value.token, purpose: 'email_change', now: now() });
+        if (userId === null) return null;
+        const applied = await applyPendingEmail(tx, userId);
+        if (applied === null) return null;
+        await deleteTokensOf(tx, userId, ['email_change', 'password_reset']);
+        return applied;
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      res.json(businessFailure('validation_failed', 'Some fields need your attention.', { email: 'This email is already registered.' }));
+      return;
+    }
+    if (changed === null) {
+      logger.info('Invalid token', { route: 'POST /api/auth/email-change/confirm', ip: req.ip });
+      res.json(businessFailure('invalid_token', 'This link is invalid, already used or expired.'));
+      return;
+    }
+    mailer.sendEmailChangeNotice(changed.previousEmail, changed.firstName, changed.newEmail).catch((error: unknown) => {
+      logger.error('Email change notice failed', { error: error instanceof Error ? error.message : String(error) });
+    });
+    res.json({ ok: true });
+  };
+
   const submittedEmail = (req: Request) => (typeof req.body?.email === 'string' ? normalise(req.body.email).toLowerCase() : '');
 
   router.post('/register', limitRate({ limit: config.rateLimits.registration, windowMs: HOUR_MS }), register);
@@ -288,6 +321,7 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
     requestPasswordReset,
   );
   router.post('/password-reset', resetPassword);
+  router.post('/email-change/confirm', confirmEmailChange);
   router.post('/logout', requireAuth, logout);
   return router;
 }

@@ -26,3 +26,7 @@ export async function consumeToken(
   );
   return row?.user_id ?? null;
 }
+
+export async function deleteTokensOf(tx: Queries, userId: string, purposes: TokenPurpose[]): Promise<void> {
+  await tx.query('DELETE FROM one_time_tokens WHERE user_id = $1 AND purpose = ANY($2)', [userId, purposes]);
+}

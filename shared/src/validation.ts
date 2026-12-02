@@ -1,5 +1,5 @@
 import type { LoginBody, PasswordResetBody, PasswordResetRequestBody, RegisterBody, VerifyBody } from './api/auth.ts';
-import type { PasswordChangeBody } from './api/me.ts';
+import type { EmailChangeBody, PasswordChangeBody } from './api/me.ts';
 
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
@@ -111,4 +111,8 @@ export function validatePasswordReset(input: unknown): Validation<PasswordResetB
 
 export function validatePasswordChange(input: unknown): Validation<PasswordChangeBody> {
   return validateFields<PasswordChangeBody>(input, { currentPassword: credential, newPassword: password });
+}
+
+export function validateEmailChange(input: unknown): Validation<EmailChangeBody> {
+  return validateFields<EmailChangeBody>(input, { email, currentPassword: credential }, { email: lowercase });
 }

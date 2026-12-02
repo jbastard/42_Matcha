@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalise, validateLogin, validatePasswordChange, validatePasswordReset, validatePasswordResetRequest, validateRegister, validateVerify } from './validation.ts';
+import { normalise, validateEmailChange, validateLogin, validatePasswordChange, validatePasswordReset, validatePasswordResetRequest, validateRegister, validateVerify } from './validation.ts';
 
 const valid = {
   email: 'Alice@Example.test',
@@ -228,5 +228,21 @@ describe('validatePasswordChange', () => {
     assert.ok(!result.ok);
     assert.deepEqual(Object.keys(result.fields).sort(), ['currentPassword', 'newPassword']);
     assert.equal(validatePasswordChange({ currentPassword: 'x' }).ok, false);
+  });
+});
+
+describe('validateEmailChange', () => {
+  it('lowercases the email and accepts a current password of any strength', () => {
+    assert.deepEqual(validateEmailChange({ email: ' New@Example.test ', currentPassword: 'x' }), {
+      ok: true,
+      value: { email: 'new@example.test', currentPassword: 'x' },
+    });
+  });
+
+  it('reports each failing field', () => {
+    const result = validateEmailChange({ email: 'not an email', currentPassword: '' });
+    assert.ok(!result.ok);
+    assert.deepEqual(Object.keys(result.fields).sort(), ['currentPassword', 'email']);
+    assert.equal(validateEmailChange({ email: 'a@b.test' }).ok, false);
   });
 });

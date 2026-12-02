@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import { Guard } from './Access.tsx';
 import { AppLayout } from './AppLayout.tsx';
+import { ConfirmEmailPage } from './pages/ConfirmEmailPage.tsx';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx';
 import { LogInPage } from './pages/LogInPage.tsx';
 import { OnboardingPage } from './pages/OnboardingPage.tsx';
@@ -39,6 +40,7 @@ export function App() {
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
         <Route element={<Guard access="any" />}>
+          <Route path="/confirm-email" element={<ConfirmEmailPage />} />
           <Route path="/verify" element={<VerifyPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>

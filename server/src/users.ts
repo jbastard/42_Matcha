@@ -122,3 +122,18 @@ export async function findPasswordHash(tx: Queries, userId: string): Promise<str
   const row = await tx.one<{ password_hash: string | null }>('SELECT password_hash FROM users WHERE id = $1', [userId]);
   return row?.password_hash ?? null;
 }
+
+export async function setPendingEmail(tx: Queries, userId: string, email: string | null): Promise<void> {
+  await tx.query('UPDATE users SET pending_email = $2 WHERE id = $1', [userId, email]);
+}
+
+export async function applyPendingEmail(tx: Queries, userId: string): Promise<{ previousEmail: string; newEmail: string; firstName: string } | null> {
+  const row = await tx.one<{ previous_email: string; new_email: string; first_name: string }>(
+    `UPDATE users SET email = pending_email, pending_email = NULL
+     FROM (SELECT id, email AS previous_email FROM users WHERE id = $1 FOR UPDATE) previous
+     WHERE users.id = previous.id AND users.pending_email IS NOT NULL
+     RETURNING previous.previous_email, users.email AS new_email, users.first_name`,
+    [userId],
+  );
+  return row && { previousEmail: row.previous_email, newEmail: row.new_email, firstName: row.first_name };
+}

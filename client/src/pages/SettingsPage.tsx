@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Me } from '@matcha/shared/api/me.ts';
-import { validatePasswordChange } from '@matcha/shared/validation.ts';
+import { validateEmailChange, validatePasswordChange } from '@matcha/shared/validation.ts';
 import { api, request } from '../api.ts';
-import { SettingsScreen, type PasswordChangeValues } from '../screens/SettingsScreen.tsx';
+import { SettingsScreen, type EmailChangeValues, type PasswordChangeValues } from '../screens/SettingsScreen.tsx';
 import { PageTitle } from '../screens/parts.tsx';
 import { ErrorState } from '../ui/ErrorState.tsx';
 import { Loading, TextSkeleton } from '../ui/Skeleton.tsx';
@@ -13,6 +13,8 @@ const SECONDS_PER_MINUTE = 60;
 
 type PasswordState = { submitting: boolean; done: boolean; errors: FieldErrors<keyof PasswordChangeValues>; formError?: string; attempt: number };
 
+type EmailState = { submitting: boolean; cancelling: boolean; errors: FieldErrors<keyof EmailChangeValues>; formError?: string; attempt: number };
+
 function waitText(response: Response): string {
   const minutes = Math.max(1, Math.ceil(Number(response.headers.get('Retry-After')) / SECONDS_PER_MINUTE));
   return `Too many attempts. Try again in ${minutes === 1 ? '1 minute' : `${minutes} minutes`}.`;
@@ -22,6 +24,7 @@ export function SettingsPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [email, setEmail] = useState<EmailState>({ submitting: false, cancelling: false, errors: {}, attempt: 0 });
   const [password, setPassword] = useState<PasswordState>({ submitting: false, done: false, errors: {}, attempt: 0 });
 
   useEffect(() => {
@@ -38,6 +41,40 @@ export function SettingsPage() {
   function retry() {
     setFailed(false);
     setAttempt((value) => value + 1);
+  }
+
+  async function changeEmail(values: EmailChangeValues) {
+    const parsed = validateEmailChange(values);
+    if (!parsed.ok) {
+      setEmail((state) => ({ ...state, errors: parsed.fields, formError: undefined }));
+      return;
+    }
+    setEmail((state) => ({ ...state, submitting: true, errors: {}, formError: undefined }));
+    try {
+      const { payload, response } = await request('PUT /api/me/email', parsed.value);
+      if (payload.ok) {
+        setMe(payload.me);
+        setEmail((state) => ({ submitting: false, cancelling: false, errors: {}, attempt: state.attempt + 1 }));
+        return;
+      }
+      const { code, fields, message } = payload.error;
+      const errors = code === 'wrong_password' ? { currentPassword: fields?.currentPassword } : code === 'validation_failed' ? { email: fields?.email } : {};
+      const formError = code === 'rate_limited' ? waitText(response) : Object.keys(errors).length === 0 ? message : undefined;
+      setEmail((state) => ({ ...state, submitting: false, errors, formError }));
+    } catch {
+      setEmail((state) => ({ ...state, submitting: false, formError: GENERIC_ERROR }));
+    }
+  }
+
+  async function cancelPendingEmail() {
+    setEmail((state) => ({ ...state, cancelling: true, formError: undefined }));
+    try {
+      const updated = await api('DELETE /api/me/email/pending');
+      setMe(updated);
+      setEmail((state) => ({ ...state, cancelling: false }));
+    } catch {
+      setEmail((state) => ({ ...state, cancelling: false, formError: GENERIC_ERROR }));
+    }
   }
 
   async function changePassword(values: PasswordChangeValues) {
@@ -73,8 +110,16 @@ export function SettingsPage() {
   }
   return (
     <SettingsScreen
-      key={password.attempt}
+      key={`${email.attempt}-${password.attempt}`}
       me={me}
+      emailChange={{
+        onSubmit: (values) => void changeEmail(values),
+        onCancelPending: () => void cancelPendingEmail(),
+        submitting: email.submitting,
+        cancelling: email.cancelling,
+        errors: email.errors,
+        formError: email.formError,
+      }}
       passwordChange={{
         onSubmit: (values) => void changePassword(values),
         submitting: password.submitting,

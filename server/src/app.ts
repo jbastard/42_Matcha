@@ -156,7 +156,7 @@ export function createApp({ config, db, logger, mailer, version, clientDir }: Ap
   api.use(loadSession(db));
   api.use('/session', createSessionRouter({ version }));
   api.use('/auth', createAuthRouter({ config, db, logger, mailer, version, limitRate }));
-  api.use('/me', createMeRouter({ config, db, logger, limitRate }));
+  api.use('/me', createMeRouter({ config, db, logger, mailer, limitRate }));
   api.use((_req, res) => {
     res.status(404).json(apiError('not_found', 'This API route does not exist.'));
   });
