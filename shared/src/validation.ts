@@ -1,4 +1,4 @@
-import type { LoginBody, RegisterBody, VerifyBody } from './api/auth.ts';
+import type { LoginBody, PasswordResetBody, PasswordResetRequestBody, RegisterBody, VerifyBody } from './api/auth.ts';
 
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
@@ -98,4 +98,12 @@ export function validateLogin(input: unknown): Validation<LoginBody> {
 
 export function validateVerify(input: unknown): Validation<VerifyBody> {
   return validateFields<VerifyBody>(input, { token });
+}
+
+export function validatePasswordResetRequest(input: unknown): Validation<PasswordResetRequestBody> {
+  return validateFields<PasswordResetRequestBody>(input, { email }, { email: lowercase });
+}
+
+export function validatePasswordReset(input: unknown): Validation<PasswordResetBody> {
+  return validateFields<PasswordResetBody>(input, { token, password });
 }

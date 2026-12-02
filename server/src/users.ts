@@ -1,4 +1,5 @@
 import type { Queries } from './db.ts';
+import type { PasswordContext } from './password.ts';
 
 export type NewUser = {
   username: string;
@@ -59,4 +60,24 @@ export async function findCredentials(tx: Queries, username: string): Promise<Cr
 export async function findEmail(tx: Queries, userId: string): Promise<{ email: string; firstName: string } | null> {
   const row = await tx.one<{ email: string; first_name: string }>('SELECT email, first_name FROM users WHERE id = $1', [userId]);
   return row && { email: row.email, firstName: row.first_name };
+}
+
+export async function findByEmail(tx: Queries, email: string): Promise<{ id: string; email: string; firstName: string } | null> {
+  const row = await tx.one<{ id: string; email: string; first_name: string }>(
+    'SELECT id, email, first_name FROM users WHERE lower(email) = lower($1)',
+    [email],
+  );
+  return row && { id: row.id, email: row.email, firstName: row.first_name };
+}
+
+export async function findPasswordContext(tx: Queries, userId: string): Promise<PasswordContext | null> {
+  const row = await tx.one<{ username: string; first_name: string; last_name: string; email: string }>(
+    'SELECT username, first_name, last_name, email FROM users WHERE id = $1',
+    [userId],
+  );
+  return row && { username: row.username, firstName: row.first_name, lastName: row.last_name, email: row.email };
+}
+
+export async function replacePassword(tx: Queries, userId: string, passwordHash: string): Promise<void> {
+  await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1', [userId, passwordHash]);
 }

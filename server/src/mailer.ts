@@ -3,6 +3,7 @@ import type { Config } from './config.ts';
 
 export type Mailer = {
   sendVerification(to: string, firstName: string, token: string): Promise<void>;
+  sendPasswordReset(to: string, firstName: string, token: string): Promise<void>;
 };
 
 export function createMailer({ smtp, mailFrom, publicUrl }: Pick<Config, 'smtp' | 'mailFrom' | 'publicUrl'>): Mailer {
@@ -29,6 +30,20 @@ export function createMailer({ smtp, mailFrom, publicUrl }: Pick<Config, 'smtp' 
           `${publicUrl}/verify?token=${token}`,
           '',
           'The link works for 24 hours. If you did not sign up for Matcha, ignore this email.',
+          '',
+        ].join('\n'),
+      ),
+    sendPasswordReset: (to, firstName, token) =>
+      send(
+        to,
+        'Reset your Matcha password',
+        [
+          `Hi ${firstName},`,
+          '',
+          'Open this link to choose a new password:',
+          `${publicUrl}/reset-password?token=${token}`,
+          '',
+          'The link works for one hour. If you did not ask for it, ignore this email: your password stays as it is.',
           '',
         ].join('\n'),
       ),

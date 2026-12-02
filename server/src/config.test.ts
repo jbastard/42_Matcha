@@ -22,7 +22,7 @@ describe('parseConfig', () => {
         publicUrl: 'http://localhost:5173',
         databaseUrl: 'postgres://matcha:secret@localhost:5433/matcha',
         databaseUrlTest: null,
-        rateLimits: { global: 600, registration: 5, login: 10, loginIp: 100, resend: 3, resendIp: 10 },
+        rateLimits: { global: 600, registration: 5, login: 10, loginIp: 100, resend: 3, resendIp: 10, passwordReset: 3, passwordResetIp: 10 },
         smtp: { host: 'localhost', port: 1026, secure: false, user: null, pass: null },
         mailFrom: 'Matcha <no-reply@matcha.localhost>',
       },
@@ -51,7 +51,21 @@ describe('parseConfig', () => {
       RATE_LIMIT_RESEND_IP: '20',
     });
     assert.ok(result.ok);
-    assert.deepEqual(result.config.rateLimits, { global: 600, registration: 5, login: 4, loginIp: 40, resend: 2, resendIp: 20 });
+    assert.deepEqual(result.config.rateLimits, { global: 600, registration: 5, login: 4, loginIp: 40, resend: 2, resendIp: 20, passwordReset: 3, passwordResetIp: 10 });
+  });
+
+  it('reads the password reset rate limits', () => {
+    const result = parseConfig({ ...valid, RATE_LIMIT_PASSWORD_RESET: '2', RATE_LIMIT_PASSWORD_RESET_IP: '20' });
+    assert.ok(result.ok);
+    assert.equal(result.config.rateLimits.passwordReset, 2);
+    assert.equal(result.config.rateLimits.passwordResetIp, 20);
+  });
+
+  it('rejects a password reset rate limit that is not a positive whole number', () => {
+    assert.deepEqual(parseConfig({ ...valid, RATE_LIMIT_PASSWORD_RESET: '0' }), {
+      ok: false,
+      errors: ['RATE_LIMIT_PASSWORD_RESET must be a positive whole number'],
+    });
   });
 
   it('rejects a login rate limit that is not a positive whole number', () => {

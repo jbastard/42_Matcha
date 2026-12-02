@@ -1,6 +1,6 @@
 import { Router, type Request } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
-import { validateLogin, validateRegister, validateVerify } from '@matcha/shared/validation.ts';
+import { normalise, validateLogin, validatePasswordReset, validatePasswordResetRequest, validateRegister, validateVerify } from '@matcha/shared/validation.ts';
 import { apiError, businessFailure, type ApiHandler } from './api.ts';
 import { now } from './clock.ts';
 import type { Config } from './config.ts';
@@ -12,15 +12,18 @@ import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPasswo
 import type { createRateLimiter } from './rate-limit.ts';
 import { clearSessionCookie, requireAuth, setSessionCookie } from './session-middleware.ts';
 import { sessionPayload } from './session-routes.ts';
-import { deleteSession, insertSession } from './sessions.ts';
+import { deleteSession, deleteSessionsOf, insertSession } from './sessions.ts';
 import { generateToken } from './tokens.ts';
 import {
   deleteStaleUnverified,
   findCredentials,
+  findByEmail,
   findEmail,
+  findPasswordContext,
   findTakenFields,
   insertUser,
   markVerified,
+  replacePassword,
   type Credentials,
   type TakenFields,
 } from './users.ts';
@@ -28,8 +31,11 @@ import {
 const HOUR_MS = 3_600_000;
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const VERIFICATION_TOKEN_TTL_MS = 24 * HOUR_MS;
+const PASSWORD_RESET_TOKEN_TTL_MS = HOUR_MS;
 const STALE_UNVERIFIED_AGE_MS = 7 * 24 * HOUR_MS;
 const UNIQUE_VIOLATION = '23505';
+
+class PasswordPolicyRejection extends Error {}
 
 type AuthDeps = {
   config: Config;
@@ -199,6 +205,68 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
   const submittedUsername = (req: Request) => (typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '');
   const usernameKey = (req: Request) => `${ipKeyGenerator(req.ip ?? '')}|${submittedUsername(req)}`;
 
+  const requestPasswordReset: ApiHandler<'POST /api/auth/password-reset/request'> = async (req, res) => {
+    const parsed = validatePasswordResetRequest(req.body);
+    if (!parsed.ok) {
+      res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      return;
+    }
+    const user = await findByEmail(db, parsed.value.email);
+    if (user) {
+      const token = generateToken();
+      await issueToken(db, {
+        userId: user.id,
+        purpose: 'password_reset',
+        token,
+        expiresAt: new Date(now().getTime() + PASSWORD_RESET_TOKEN_TTL_MS),
+      });
+      mailer.sendPasswordReset(user.email, user.firstName, token).catch((error: unknown) => {
+        logger.error('Password reset email failed', { error: error instanceof Error ? error.message : String(error) });
+      });
+    }
+    res.json({ ok: true });
+  };
+
+  const resetPassword: ApiHandler<'POST /api/auth/password-reset'> = async (req, res) => {
+    const parsed = validatePasswordReset(req.body);
+    if (!parsed.ok) {
+      const { password, ...protocolFields } = parsed.fields;
+      if (Object.keys(protocolFields).length > 0 || typeof (req.body as { password?: unknown } | undefined)?.password !== 'string') {
+        res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      } else {
+        res.json(businessFailure('validation_failed', 'Some fields need your attention.', { password }));
+      }
+      return;
+    }
+    const { token, password } = parsed.value;
+    const instant = now();
+    try {
+      const reset = await db.transaction(async (tx) => {
+        const userId = await consumeToken(tx, { token, purpose: 'password_reset', now: instant });
+        if (userId === null) return false;
+        const context = await findPasswordContext(tx, userId);
+        if (context === null) return false;
+        const violation = passwordPolicyViolation(password, context);
+        if (violation) throw new PasswordPolicyRejection(violation);
+        await replacePassword(tx, userId, await hashPassword(password));
+        await deleteSessionsOf(tx, userId);
+        await markVerified(tx, userId, instant);
+        return true;
+      });
+      if (!reset) {
+        logger.info('Invalid token', { route: 'POST /api/auth/password-reset', ip: req.ip });
+        res.json(businessFailure('invalid_token', 'This link is invalid, already used or expired.'));
+        return;
+      }
+      res.json({ ok: true });
+    } catch (error) {
+      if (!(error instanceof PasswordPolicyRejection)) throw error;
+      res.json(businessFailure('validation_failed', 'Some fields need your attention.', { password: error.message }));
+    }
+  };
+
+  const submittedEmail = (req: Request) => (typeof req.body?.email === 'string' ? normalise(req.body.email).toLowerCase() : '');
+
   router.post('/register', limitRate({ limit: config.rateLimits.registration, windowMs: HOUR_MS }), register);
   router.post('/verify', verify);
   router.post(
@@ -213,6 +281,13 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
     limitRate({ limit: config.rateLimits.resendIp, windowMs: HOUR_MS }),
     resend,
   );
+  router.post(
+    '/password-reset/request',
+    limitRate({ limit: config.rateLimits.passwordReset, windowMs: HOUR_MS, key: (req) => `reset|${submittedEmail(req)}` }),
+    limitRate({ limit: config.rateLimits.passwordResetIp, windowMs: HOUR_MS }),
+    requestPasswordReset,
+  );
+  router.post('/password-reset', resetPassword);
   router.post('/logout', requireAuth, logout);
   return router;
 }

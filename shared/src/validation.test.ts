@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalise, validateLogin, validateRegister, validateVerify } from './validation.ts';
+import { normalise, validateLogin, validatePasswordReset, validatePasswordResetRequest, validateRegister, validateVerify } from './validation.ts';
 
 const valid = {
   email: 'Alice@Example.test',
@@ -182,5 +182,35 @@ describe('validateLogin', () => {
 
   it('does not apply the registration password policy', () => {
     assert.equal(validateLogin({ username: 'alice_01', password: 'short' }).ok, true);
+  });
+});
+
+describe('validatePasswordResetRequest', () => {
+  it('trims and lowercases the email', () => {
+    assert.deepEqual(validatePasswordResetRequest({ email: '  Alice@Example.COM ' }), { ok: true, value: { email: 'alice@example.com' } });
+  });
+
+  it('rejects a missing or malformed email', () => {
+    for (const body of [{}, { email: 'alice' }, { email: 3 }, null]) {
+      assert.equal(validatePasswordResetRequest(body).ok, false, JSON.stringify(body));
+    }
+  });
+});
+
+describe('validatePasswordReset', () => {
+  const token = 'A'.repeat(43);
+
+  it('accepts a token and a password of 10 to 128 characters, normalised like registration', () => {
+    assert.deepEqual(validatePasswordReset({ token, password: '  café orchard 77 ' }), {
+      ok: true,
+      value: { token, password: 'café orchard 77' },
+    });
+  });
+
+  it('reports each failing field', () => {
+    const result = validatePasswordReset({ token: 'short', password: 'short' });
+    assert.ok(!result.ok);
+    assert.deepEqual(Object.keys(result.fields).sort(), ['password', 'token']);
+    assert.equal(validatePasswordReset({ token, password: 'a'.repeat(129) }).ok, false);
   });
 });

@@ -42,3 +42,7 @@ export async function useSession(tx: Queries, { token, now }: { token: string; n
 export async function deleteSession(tx: Queries, token: string): Promise<void> {
   await tx.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
 }
+
+export async function deleteSessionsOf(tx: Queries, userId: string): Promise<void> {
+  await tx.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+}

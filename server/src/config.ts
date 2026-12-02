@@ -8,7 +8,7 @@ export type Config = {
   publicUrl: string;
   databaseUrl: string;
   databaseUrlTest: string | null;
-  rateLimits: { global: number; registration: number; login: number; loginIp: number; resend: number; resendIp: number };
+  rateLimits: { global: number; registration: number; login: number; loginIp: number; resend: number; resendIp: number; passwordReset: number; passwordResetIp: number };
   smtp: { host: string; port: number; secure: boolean; user: string | null; pass: string | null };
   mailFrom: string;
 };
@@ -107,6 +107,8 @@ export function parseConfig(env: Env): ConfigResult {
   const rateLimitLoginIp = positiveInteger('RATE_LIMIT_LOGIN_IP', 100);
   const rateLimitResend = positiveInteger('RATE_LIMIT_RESEND', 3);
   const rateLimitResendIp = positiveInteger('RATE_LIMIT_RESEND_IP', 10);
+  const rateLimitPasswordReset = positiveInteger('RATE_LIMIT_PASSWORD_RESET', 3);
+  const rateLimitPasswordResetIp = positiveInteger('RATE_LIMIT_PASSWORD_RESET_IP', 10);
   const smtpHost = required('SMTP_HOST');
   const smtpPort = port('SMTP_PORT');
   const smtpSecure = boolean('SMTP_SECURE', false);
@@ -123,6 +125,8 @@ export function parseConfig(env: Env): ConfigResult {
     rateLimitLoginIp === null ||
     rateLimitResend === null ||
     rateLimitResendIp === null ||
+    rateLimitPasswordReset === null ||
+    rateLimitPasswordResetIp === null ||
     smtpHost === null ||
     smtpPort === null ||
     smtpSecure === null ||
@@ -146,6 +150,8 @@ export function parseConfig(env: Env): ConfigResult {
         loginIp: rateLimitLoginIp,
         resend: rateLimitResend,
         resendIp: rateLimitResendIp,
+        passwordReset: rateLimitPasswordReset,
+        passwordResetIp: rateLimitPasswordResetIp,
       },
       smtp: { host: smtpHost, port: smtpPort, secure: smtpSecure, user: optional('SMTP_USER'), pass: optional('SMTP_PASS') },
       mailFrom,

@@ -2,8 +2,10 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import { Guard } from './Access.tsx';
 import { AppLayout } from './AppLayout.tsx';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx';
 import { LogInPage } from './pages/LogInPage.tsx';
 import { OnboardingPage } from './pages/OnboardingPage.tsx';
+import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { SignUpPage } from './pages/SignUpPage.tsx';
 import { VerifyPage } from './pages/VerifyPage.tsx';
 import { PlaceholderPage } from './PlaceholderPage.tsx';
@@ -29,12 +31,14 @@ export function App() {
           <Route path="/" element={<LandingScreen />} />
           <Route path="/login" element={<LogInPage />} />
           <Route path="/register" element={<SignUpPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         </Route>
         <Route element={<Guard access="auth" />}>
           <Route path="/onboarding" element={<OnboardingPage />} />
         </Route>
         <Route element={<Guard access="any" />}>
           <Route path="/verify" element={<VerifyPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
       </Route>
       <Route path="*" element={<PlaceholderPage />} />

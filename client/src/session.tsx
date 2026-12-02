@@ -13,6 +13,7 @@ type SessionContextValue = {
   signIn: (session: SessionResponse) => void;
   signOut: () => Promise<void>;
   reload: () => void;
+  refresh: () => void;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -60,7 +61,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAttempt((value) => value + 1);
   }, []);
 
-  const value = useMemo(() => ({ state, signIn, signOut, reload }), [state, signIn, signOut, reload]);
+  const refresh = useCallback(() => {
+    setAttempt((value) => value + 1);
+  }, []);
+
+  const value = useMemo(() => ({ state, signIn, signOut, reload, refresh }), [state, signIn, signOut, reload, refresh]);
   return <SessionContext value={value}>{children}</SessionContext>;
 }
 
