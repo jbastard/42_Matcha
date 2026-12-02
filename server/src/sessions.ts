@@ -43,6 +43,9 @@ export async function deleteSession(tx: Queries, token: string): Promise<void> {
   await tx.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
 }
 
-export async function deleteSessionsOf(tx: Queries, userId: string): Promise<void> {
-  await tx.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+export async function deleteSessionsOf(tx: Queries, userId: string, exceptToken: string | null = null): Promise<void> {
+  await tx.query('DELETE FROM sessions WHERE user_id = $1 AND ($2::bytea IS NULL OR token_hash <> $2)', [
+    userId,
+    exceptToken === null ? null : hashToken(exceptToken),
+  ]);
 }

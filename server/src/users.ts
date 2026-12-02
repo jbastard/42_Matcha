@@ -81,3 +81,44 @@ export async function findPasswordContext(tx: Queries, userId: string): Promise<
 export async function replacePassword(tx: Queries, userId: string, passwordHash: string): Promise<void> {
   await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1', [userId, passwordHash]);
 }
+
+export type AccountRow = {
+  id: string;
+  username: string;
+  email: string;
+  pendingEmail: string | null;
+  hasPassword: boolean;
+  firstName: string;
+  lastName: string;
+};
+
+export async function findAccount(tx: Queries, userId: string): Promise<AccountRow | null> {
+  const row = await tx.one<{
+    id: string;
+    username: string;
+    email: string;
+    pending_email: string | null;
+    has_password: boolean;
+    first_name: string;
+    last_name: string;
+  }>(
+    'SELECT id, username, email, pending_email, password_hash IS NOT NULL AS has_password, first_name, last_name FROM users WHERE id = $1',
+    [userId],
+  );
+  return (
+    row && {
+      id: row.id,
+      username: row.username,
+      email: row.email,
+      pendingEmail: row.pending_email,
+      hasPassword: row.has_password,
+      firstName: row.first_name,
+      lastName: row.last_name,
+    }
+  );
+}
+
+export async function findPasswordHash(tx: Queries, userId: string): Promise<string | null> {
+  const row = await tx.one<{ password_hash: string | null }>('SELECT password_hash FROM users WHERE id = $1', [userId]);
+  return row?.password_hash ?? null;
+}
