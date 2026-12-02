@@ -16,7 +16,10 @@ export class ApiProtocolError extends Error {
   }
 }
 
-export async function api<Route extends RouteKey>(route: Route, ...args: RouteArgs<Route>): Promise<ApiRoutes[Route]['response']> {
+export async function request<Route extends RouteKey>(
+  route: Route,
+  ...args: RouteArgs<Route>
+): Promise<{ payload: ApiRoutes[Route]['response']; response: Response }> {
   const [method, path] = route.split(' ');
   const [body] = args;
   const response = await fetch(path, {
@@ -29,5 +32,9 @@ export async function api<Route extends RouteKey>(route: Route, ...args: RouteAr
     const error = (payload as { error?: ApiError } | null)?.error ?? null;
     throw new ApiProtocolError(response.status, error);
   }
-  return payload as ApiRoutes[Route]['response'];
+  return { payload: payload as ApiRoutes[Route]['response'], response };
+}
+
+export async function api<Route extends RouteKey>(route: Route, ...args: RouteArgs<Route>): Promise<ApiRoutes[Route]['response']> {
+  return (await request(route, ...args)).payload;
 }

@@ -45,3 +45,18 @@ export async function insertUser(tx: Queries, user: NewUser): Promise<string> {
 export async function markVerified(tx: Queries, userId: string, at: Date): Promise<void> {
   await tx.query('UPDATE users SET verified_at = $2 WHERE id = $1 AND verified_at IS NULL', [userId, at]);
 }
+
+export type Credentials = { id: string; username: string; passwordHash: string | null; verifiedAt: Date | null };
+
+export async function findCredentials(tx: Queries, username: string): Promise<Credentials | null> {
+  const row = await tx.one<{ id: string; username: string; password_hash: string | null; verified_at: Date | null }>(
+    'SELECT id, username, password_hash, verified_at FROM users WHERE username = $1',
+    [username],
+  );
+  return row && { id: row.id, username: row.username, passwordHash: row.password_hash, verifiedAt: row.verified_at };
+}
+
+export async function findEmail(tx: Queries, userId: string): Promise<{ email: string; firstName: string } | null> {
+  const row = await tx.one<{ email: string; first_name: string }>('SELECT email, first_name FROM users WHERE id = $1', [userId]);
+  return row && { email: row.email, firstName: row.first_name };
+}

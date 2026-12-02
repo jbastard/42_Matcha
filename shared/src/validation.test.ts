@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalise, validateRegister, validateVerify } from './validation.ts';
+import { normalise, validateLogin, validateRegister, validateVerify } from './validation.ts';
 
 const valid = {
   email: 'Alice@Example.test',
@@ -95,8 +95,14 @@ describe('validateRegister', () => {
       for (const username of ['abc', 'a_1', 'a'.repeat(20), '___']) assert.deepEqual(rejectedFields({ username }), []);
     });
 
-    it('rejects other lengths and characters, uppercase included', () => {
-      for (const username of ['ab', 'a'.repeat(21), 'Alice', 'al ice', 'al-ice', 'ali.ce', 'alicé', '']) {
+    it('lowercases before applying the rule', () => {
+      const result = validateRegister({ ...valid, username: '  Alice_01 ' });
+      assert.ok(result.ok);
+      assert.equal(result.value.username, 'alice_01');
+    });
+
+    it('rejects other lengths and characters', () => {
+      for (const username of ['ab', 'a'.repeat(21), 'AB', 'al ice', 'al-ice', 'ali.ce', 'alicé', '']) {
         assert.deepEqual(rejectedFields({ username }), ['username'], username);
       }
     });
@@ -150,5 +156,31 @@ describe('validateVerify', () => {
     }
     assert.ok(!validateVerify({}).ok);
     assert.ok(!validateVerify(undefined).ok);
+  });
+});
+
+describe('validateLogin', () => {
+  it('accepts a username and a password, lowercasing the username and normalising the password', () => {
+    assert.deepEqual(validateLogin({ username: ' Alice_01 ', password: '  cafe\u0301 pass  ' }), {
+      ok: true,
+      value: { username: 'alice_01', password: 'caf\u00e9 pass' },
+    });
+  });
+
+  it('applies the username rule and rejects an empty or oversized password', () => {
+    for (const body of [
+      { username: 'a b', password: 'x' },
+      { username: 'alice_01', password: '' },
+      { username: 'alice_01', password: '   ' },
+      { username: 'alice_01', password: 'a'.repeat(129) },
+      { username: 'alice_01' },
+      null,
+    ]) {
+      assert.equal(validateLogin(body).ok, false, JSON.stringify(body));
+    }
+  });
+
+  it('does not apply the registration password policy', () => {
+    assert.equal(validateLogin({ username: 'alice_01', password: 'short' }).ok, true);
   });
 });

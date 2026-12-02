@@ -1,4 +1,4 @@
-import type { RegisterBody, VerifyBody } from './api/auth.ts';
+import type { LoginBody, RegisterBody, VerifyBody } from './api/auth.ts';
 
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
@@ -18,6 +18,10 @@ export type Validation<T> = { ok: true; value: T } | { ok: false; fields: Record
 
 export function normalise(value: string): string {
   return value.trim().normalize('NFC');
+}
+
+function lowercase(value: string): string {
+  return value.toLowerCase();
 }
 
 function length(value: string): number {
@@ -47,6 +51,11 @@ function password(value: string): string | null {
   return size >= PASSWORD_MIN_LENGTH && size <= PASSWORD_MAX_LENGTH
     ? null
     : `Use ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters.`;
+}
+
+function credential(value: string): string | null {
+  const size = length(value);
+  return size >= 1 && size <= PASSWORD_MAX_LENGTH ? null : `Enter your password, up to ${PASSWORD_MAX_LENGTH} characters.`;
 }
 
 function token(value: string): string | null {
@@ -79,8 +88,12 @@ export function validateRegister(input: unknown): Validation<RegisterBody> {
   return validateFields<RegisterBody>(
     input,
     { email, username, firstName: name, lastName: name, password },
-    { email: (value) => value.toLowerCase() },
+    { email: lowercase, username: lowercase },
   );
+}
+
+export function validateLogin(input: unknown): Validation<LoginBody> {
+  return validateFields<LoginBody>(input, { username, password: credential }, { username: lowercase });
 }
 
 export function validateVerify(input: unknown): Validation<VerifyBody> {

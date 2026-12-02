@@ -9,6 +9,8 @@ import type { Db } from './db.ts';
 import type { Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
 import { createRateLimiter } from './rate-limit.ts';
+import { loadSession } from './session-middleware.ts';
+import { createSessionRouter } from './session-routes.ts';
 
 export type AppDeps = {
   config: Config;
@@ -150,7 +152,9 @@ export function createApp({ config, db, logger, mailer, version, clientDir }: Ap
     next();
   });
   api.use(express.json({ limit: JSON_BODY_LIMIT }));
-  api.use('/auth', createAuthRouter({ config, db, logger, mailer, limitRate }));
+  api.use(loadSession(db));
+  api.use('/session', createSessionRouter({ version }));
+  api.use('/auth', createAuthRouter({ config, db, logger, mailer, version, limitRate }));
   api.use((_req, res) => {
     res.status(404).json(apiError('not_found', 'This API route does not exist.'));
   });

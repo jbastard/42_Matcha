@@ -72,6 +72,13 @@ describe('accounts', () => {
       assert.deepEqual(tokens[0].token_hash, createHash('sha256').update(token).digest());
     });
 
+    it('stores the username lowercase', async () => {
+      const username = uniqueUsername();
+      const { response } = await register({ username: username.toUpperCase() });
+      assert.deepEqual(await response.json(), { ok: true });
+      assert.equal((await app.db.many('SELECT 1 FROM users WHERE username = $1', [username])).length, 1);
+    });
+
     describe('uniqueness', () => {
       async function failedFields(overrides: Record<string, unknown>): Promise<Record<string, string>> {
         const { response } = await register(overrides);
@@ -166,7 +173,7 @@ describe('accounts', () => {
     describe('field rules', () => {
       const bad: Record<string, unknown[]> = {
         email: ['a@example.test,b@example.test', 'a@example.test;b@example.test', 'nope', 'a@b', 'a b@example.test', '<a@example.test>', '', 42],
-        username: ['ab', 'a'.repeat(21), 'Upper', 'with space', 'dash-ed', '', null],
+        username: ['ab', 'a'.repeat(21), 'UP', 'with space', 'dash-ed', '', null],
         firstName: ['', 'Al1ce', 'a'.repeat(51), 'Al<ice>', 42],
         lastName: ['', 'Mar7in', 'a'.repeat(51), 'Mar‮in', null],
         password: ['short', 'a'.repeat(129), '', 42],
