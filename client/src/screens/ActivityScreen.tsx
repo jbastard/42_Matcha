@@ -1,11 +1,12 @@
 import { Eye, Heart } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { ProfileListRow } from '../ui/ProfileListRow.tsx';
 import { Tabs } from '../ui/Tabs.tsx';
 import type { ProfileCardData } from '../ui/types.ts';
 import { ListPanel, ListSkeleton, LoadMore, PageTitle, profilePath } from './parts.tsx';
 
-export type ActivityTab = 'visitors' | 'crushes';
+export type ActivityTab = 'visitors' | 'crushes' | 'meetups';
 
 export type ActivityEntry = { profile: ProfileCardData; at: string };
 
@@ -21,6 +22,7 @@ type ActivityScreenProps = {
   onTabChange: (tab: ActivityTab) => void;
   visitors: ActivityList;
   crushes: ActivityList;
+  meetups?: ReactNode;
   now?: Date;
 };
 
@@ -47,7 +49,7 @@ function List({ list, event, now }: { list: ActivityList; event: 'visited' | 'cr
   );
 }
 
-export function ActivityScreen({ tab, onTabChange, visitors, crushes, now }: ActivityScreenProps) {
+export function ActivityScreen({ tab, onTabChange, visitors, crushes, meetups, now }: ActivityScreenProps) {
   return (
     <div className="mx-auto flex w-full max-w-prose flex-col gap-md">
       <PageTitle title="Activity" />
@@ -58,6 +60,7 @@ export function ActivityScreen({ tab, onTabChange, visitors, crushes, now }: Act
         items={[
           { value: 'visitors', label: 'Visitors', content: <List list={visitors} event="visited" now={now} /> },
           { value: 'crushes', label: 'Crushes received', content: <List list={crushes} event="crushed" now={now} /> },
+          ...(meetups ? [{ value: 'meetups', label: 'Meetups', content: meetups }] : []),
         ]}
       />
     </div>

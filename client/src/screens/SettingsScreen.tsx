@@ -10,7 +10,9 @@ import { PasswordField } from '../ui/PasswordField.tsx';
 import { PasswordStrength } from '../ui/PasswordStrength.tsx';
 import { ProfilePicture } from '../ui/ProfilePicture.tsx';
 import { TextField } from '../ui/TextField.tsx';
-import type { BlockedUserData, FieldErrors, MeData } from '../ui/types.ts';
+import { type OAuthErrorCode, oauthErrorText, PROVIDER_NAMES } from '../ui/oauth.tsx';
+import { ProviderLogo } from '../ui/ProviderLogo.tsx';
+import type { BlockedUserData, FieldErrors, MeData, Provider } from '../ui/types.ts';
 import { PageTitle } from './parts.tsx';
 
 export type AccountValues = { firstName: string; lastName: string };
@@ -32,6 +34,18 @@ type SettingsScreenProps = {
   passwordChange: FormProps<PasswordChangeValues, keyof PasswordChangeValues>;
   blocked: { users: BlockedUserData[]; onUnblock: (id: string) => void; unblockingId?: string };
   deletion: FormProps<string, 'currentPassword'> & { defaultOpen?: boolean };
+  linkedAccounts?: LinkedAccountsProps;
+};
+
+export type LinkedAccount = { provider: Provider; login: string | null };
+
+type LinkedAccountsProps = {
+  accounts: LinkedAccount[];
+  onLink: (provider: Provider) => void;
+  onUnlink: (provider: Provider) => void;
+  pending?: Provider;
+  error?: OAuthErrorCode;
+  justLinked?: Provider;
 };
 
 function Section({ id, title, intro, children }: { id: string; title: string; intro?: string; children: ReactNode }) {
@@ -228,7 +242,48 @@ function DeleteAccount({ onSubmit, submitting, errors = {}, formError, defaultOp
   );
 }
 
-export function SettingsScreen({ me, account, emailChange, passwordChange, blocked, deletion }: SettingsScreenProps) {
+function LinkedAccounts({ accounts, onLink, onUnlink, pending, error, justLinked, hasPassword }: LinkedAccountsProps & { hasPassword: boolean }) {
+  const linkedCount = accounts.filter((account) => account.login !== null).length;
+  return (
+    <div className="flex flex-col gap-sm">
+      {error && <FormErrorBanner message={oauthErrorText(error)} />}
+      {justLinked && <InlineAlert tone="success">{PROVIDER_NAMES[justLinked]} is linked. You can now log in with it.</InlineAlert>}
+      <ul className="flex flex-col divide-y divide-border">
+        {accounts.map(({ provider, login }) => {
+          const canUnlink = hasPassword || linkedCount > 1;
+          return (
+            <li key={provider} className="flex flex-wrap items-center gap-xs py-xs">
+              <div className="flex min-w-none grow flex-col">
+                <p className="flex items-center gap-2xs font-label">
+                  <ProviderLogo provider={provider} />
+                  {PROVIDER_NAMES[provider]}
+                </p>
+                <p className="text-small text-text-muted">{login ? `Linked as ${login}` : 'Not linked'}</p>
+              </div>
+              {login === null && (
+                <Button variant="secondary" size="sm" loading={pending === provider} onClick={() => onLink(provider)}>
+                  Link<span className="sr-only"> {PROVIDER_NAMES[provider]}</span>
+                </Button>
+              )}
+              {login !== null && canUnlink && (
+                <Button variant="secondary" size="sm" loading={pending === provider} onClick={() => onUnlink(provider)}>
+                  Unlink<span className="sr-only"> {PROVIDER_NAMES[provider]}</span>
+                </Button>
+              )}
+              {login !== null && !canUnlink && (
+                <ButtonLink to="/forgot-password" variant="ghost" size="sm" icon={KeyRound}>
+                  Set a password first
+                </ButtonLink>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function SettingsScreen({ me, account, emailChange, passwordChange, blocked, deletion, linkedAccounts }: SettingsScreenProps) {
   return (
     <div className="mx-auto flex w-full max-w-prose flex-col gap-md">
       <PageTitle title="Settings" />
@@ -238,9 +293,20 @@ export function SettingsScreen({ me, account, emailChange, passwordChange, block
       <Section id="settings-email" title="Email" intro="We send a confirmation link to the new address before it replaces the current one.">
         <EmailForm me={me} {...emailChange} />
       </Section>
-      {me.hasPassword && (
-        <Section id="settings-password" title="Password">
+      <Section id="settings-password" title="Password">
+        {me.hasPassword ? (
           <PasswordForm {...passwordChange} />
+        ) : (
+          <div>
+            <ButtonLink to="/forgot-password" variant="secondary" icon={KeyRound}>
+              Set a password
+            </ButtonLink>
+          </div>
+        )}
+      </Section>
+      {linkedAccounts && (
+        <Section id="settings-linked" title="Linked accounts" intro="Log in with 42 or GitHub instead of your password.">
+          <LinkedAccounts hasPassword={me.hasPassword} {...linkedAccounts} />
         </Section>
       )}
       <Section id="settings-blocked" title="Blocked users" intro="Unblocking makes you visible to each other again. Crushes removed by the block stay removed.">

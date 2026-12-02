@@ -8,6 +8,8 @@ import { PasswordStrength } from '../ui/PasswordStrength.tsx';
 import { TextField } from '../ui/TextField.tsx';
 import { TextLink } from '../ui/TextLink.tsx';
 import type { FieldErrors } from '../ui/types.ts';
+import { ProviderButtons } from '../ui/oauth.tsx';
+import type { OAuthProps } from './LogInScreen.tsx';
 import { AuthPanel } from './parts.tsx';
 
 export type SignUpValues = { email: string; username: string; firstName: string; lastName: string; password: string };
@@ -19,11 +21,12 @@ type SignUpScreenProps = {
   formError?: string;
   sentTo?: string;
   initialValues?: SignUpValues;
+  oauth?: Pick<OAuthProps, 'providers' | 'onContinue' | 'pending'>;
 };
 
 const EMPTY: SignUpValues = { email: '', username: '', firstName: '', lastName: '', password: '' };
 
-export function SignUpScreen({ onSubmit, submitting = false, errors = {}, formError, sentTo, initialValues = EMPTY }: SignUpScreenProps) {
+export function SignUpScreen({ onSubmit, submitting = false, errors = {}, formError, sentTo, initialValues = EMPTY, oauth }: SignUpScreenProps) {
   const [values, setValues] = useState(initialValues);
 
   if (sentTo) {
@@ -80,6 +83,7 @@ export function SignUpScreen({ onSubmit, submitting = false, errors = {}, formEr
           Sign up
         </Button>
       </form>
+      {oauth && <ProviderButtons {...oauth} />}
     </AuthPanel>
   );
 }

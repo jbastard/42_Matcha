@@ -5,7 +5,47 @@ import { InlineAlert } from '../ui/InlineAlert.tsx';
 import { PasswordField } from '../ui/PasswordField.tsx';
 import { TextField } from '../ui/TextField.tsx';
 import { TextLink } from '../ui/TextLink.tsx';
+import { type OAuthErrorCode, oauthErrorText, ProviderButtons } from '../ui/oauth.tsx';
+import type { Provider } from '../ui/types.ts';
 import { AuthPanel } from './parts.tsx';
+
+export type OAuthProps = {
+  providers: Provider[];
+  onContinue: (provider: Provider) => void;
+  pending?: Provider;
+  error?: OAuthErrorCode;
+  onResend?: () => void;
+  resend?: 'idle' | 'sending' | 'sent';
+};
+
+function OAuthError({ error, onResend, resend = 'idle' }: OAuthProps) {
+  if (!error) return null;
+  if (error === 'email_not_verified' && resend === 'sent') {
+    return (
+      <InlineAlert tone="success" title="Link sent">
+        Check your inbox to verify your email, then log in.
+      </InlineAlert>
+    );
+  }
+  if (error === 'email_not_verified') {
+    return (
+      <InlineAlert
+        tone="warning"
+        title="Email not verified"
+        action={
+          onResend && (
+            <Button variant="secondary" size="sm" loading={resend === 'sending'} onClick={onResend}>
+              Resend the link
+            </Button>
+          )
+        }
+      >
+        {oauthErrorText(error)}
+      </InlineAlert>
+    );
+  }
+  return <FormErrorBanner message={oauthErrorText(error)} />;
+}
 
 export type LogInValues = { username: string; password: string };
 
@@ -20,6 +60,7 @@ type LogInScreenProps = {
   submitting?: boolean;
   outcome?: LogInOutcome;
   initialValues?: LogInValues;
+  oauth?: OAuthProps;
 };
 
 function minutes(count: number): string {
@@ -53,7 +94,7 @@ function Outcome({ outcome, onResend }: { outcome: LogInOutcome; onResend: () =>
   );
 }
 
-export function LogInScreen({ onSubmit, onResend, submitting = false, outcome, initialValues = { username: '', password: '' } }: LogInScreenProps) {
+export function LogInScreen({ onSubmit, onResend, submitting = false, outcome, initialValues = { username: '', password: '' }, oauth }: LogInScreenProps) {
   const [values, setValues] = useState(initialValues);
 
   function submit(event: FormEvent) {
@@ -74,6 +115,7 @@ export function LogInScreen({ onSubmit, onResend, submitting = false, outcome, i
       }
     >
       <form noValidate onSubmit={submit} className="flex flex-col gap-sm">
+        {oauth && <OAuthError {...oauth} />}
         {outcome && <Outcome outcome={outcome} onResend={() => onResend(values)} />}
         <TextField
           label="Username"
@@ -91,6 +133,7 @@ export function LogInScreen({ onSubmit, onResend, submitting = false, outcome, i
           Log in
         </Button>
       </form>
+      {oauth && <ProviderButtons providers={oauth.providers} onContinue={oauth.onContinue} pending={oauth.pending} />}
     </AuthPanel>
   );
 }

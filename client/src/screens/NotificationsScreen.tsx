@@ -10,9 +10,17 @@ type NotificationsScreenProps = {
   onLoadMore?: () => void;
   loadingMore?: boolean;
   now?: Date;
+  linkOf?: (notification: NotificationData) => string;
 };
 
-export function NotificationsScreen({ status, notifications, onLoadMore, loadingMore, now }: NotificationsScreenProps) {
+export function NotificationsScreen({
+  status,
+  notifications,
+  onLoadMore,
+  loadingMore,
+  now,
+  linkOf = (notification) => profilePath(notification.actor.id),
+}: NotificationsScreenProps) {
   return (
     <div className="mx-auto flex w-full max-w-prose flex-col gap-md">
       <PageTitle title="Notifications" />
@@ -25,7 +33,7 @@ export function NotificationsScreen({ status, notifications, onLoadMore, loading
           <ul className="flex flex-col gap-3xs">
             {notifications.map((notification) => (
               <li key={notification.id}>
-                <NotificationRow notification={notification} to={profilePath(notification.actor.id)} now={now} />
+                <NotificationRow notification={notification} to={linkOf(notification)} now={now} />
               </li>
             ))}
           </ul>

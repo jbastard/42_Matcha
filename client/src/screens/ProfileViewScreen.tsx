@@ -30,6 +30,7 @@ type ProfileViewScreenProps =
       onBlock: () => void;
       onFakeReport: () => void;
       safetyPending?: boolean;
+      meetupAction?: ReactNode;
     };
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -72,7 +73,7 @@ export function ProfileViewScreen(props: ProfileViewScreenProps) {
     );
   }
 
-  const { profile, myTags, hasProfilePicture, justConnected, onCrush, onUncrush, crushPending, onBlock, onFakeReport, safetyPending } = props;
+  const { profile, myTags, hasProfilePicture, justConnected, onCrush, onUncrush, crushPending, onBlock, onFakeReport, safetyPending, meetupAction } = props;
   const { relation, conversationId } = profile;
   const chatPath = conversationId ? `/chat/${conversationId}` : null;
   const sortedTags = [...profile.tags].sort((a, b) => Number(myTags.includes(b)) - Number(myTags.includes(a)));
@@ -108,6 +109,7 @@ export function ProfileViewScreen(props: ProfileViewScreenProps) {
                 Message
               </ButtonLink>
             )}
+            {relation.connected && meetupAction}
           </div>
           <PopularityScore score={profile.popularityScore} />
           <dl className="grid grid-cols-2 gap-sm">

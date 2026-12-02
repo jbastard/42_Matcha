@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../ui/Button.tsx';
 import { IconLink } from '../ui/IconButton.tsx';
@@ -27,9 +28,11 @@ type ConversationScreenProps =
       sendError?: string;
       onLoadEarlier?: () => void;
       loadingEarlier?: boolean;
+      headerActions?: ReactNode;
+      pinned?: ReactNode;
     };
 
-function Header({ other }: { other: Other }) {
+function Header({ other, actions }: { other: Other; actions?: ReactNode }) {
   return (
     <div className="flex items-center gap-xs border-b border-border pb-xs">
       <IconLink to="/chat" icon={ArrowLeft} label="All conversations" />
@@ -40,6 +43,7 @@ function Header({ other }: { other: Other }) {
           <PresenceIndicator presence={other} />
         </span>
       </Link>
+      {actions && <div className="ml-auto flex shrink-0 items-center gap-3xs">{actions}</div>}
     </div>
   );
 }
@@ -62,11 +66,12 @@ export function ConversationScreen(props: ConversationScreenProps) {
     );
   }
 
-  const { other, open, messages, draft, onDraftChange, onSend, sending, sendError, onLoadEarlier, loadingEarlier } = props;
+  const { other, open, messages, draft, onDraftChange, onSend, sending, sendError, onLoadEarlier, loadingEarlier, headerActions, pinned } = props;
   return (
     <div className="mx-auto flex w-full max-w-prose flex-col gap-sm">
       <h1 className="sr-only">Conversation with {other.firstName}</h1>
-      <Header other={other} />
+      <Header other={other} actions={headerActions} />
+      {open && pinned}
       {open ? (
         <section aria-label="Messages" className="flex flex-col gap-sm">
           {onLoadEarlier && (

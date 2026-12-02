@@ -10,6 +10,11 @@ export const NOTIFICATION_TEXT: Record<NotificationType, (name: string) => strin
   visit: (name) => `${name} visited your profile.`,
   message: (name) => `${name} sent you a message.`,
   uncrush: (name) => `${name} uncrushed you. You're no longer connected.`,
+  meetup_proposed: (name) => `${name} proposed a Meetup.`,
+  meetup_accepted: (name) => `${name} accepted your Meetup.`,
+  meetup_declined: (name) => `${name} declined your Meetup.`,
+  meetup_cancelled: (name) => `${name} cancelled your Meetup.`,
+  call_missed: (name) => `You missed a call from ${name}.`,
 };
 
 export function NotificationRow({ notification, to, now }: { notification: NotificationData; to: string; now?: Date }) {

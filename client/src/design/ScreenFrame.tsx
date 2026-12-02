@@ -5,7 +5,7 @@ import { ME, NOTIFICATIONS, NOW } from '../fixtures/people.ts';
 import { AppShell } from '../ui/shell/AppShell.tsx';
 import type { Visitor } from '../ui/shell/visitor.ts';
 import { textLinkClasses } from '../ui/TextLink.tsx';
-import { SCREENS } from './registry.ts';
+import { BONUS, SCREENS } from './registry.ts';
 import { useShowcaseState } from './ShowcasePage.tsx';
 
 export const noop = () => {};
@@ -17,17 +17,32 @@ export const VISITORS = {
 };
 
 export function useScreenState(slug: string): string {
-  const entry = SCREENS.find((candidate) => candidate.slug === slug);
+  const entry = [...SCREENS, ...BONUS].find((candidate) => candidate.slug === slug);
   return useShowcaseState(entry?.states?.[0] ?? 'default');
 }
 
-type ScreenFrameProps = { slug: string; visitor: Visitor; onboardingGate?: boolean; children: ReactNode };
+type ScreenFrameProps = {
+  slug: string;
+  visitor: Visitor;
+  onboardingGate?: boolean;
+  bonus?: boolean;
+  overlay?: ReactNode;
+  children: ReactNode;
+};
 
-export function ScreenFrame({ slug, visitor, onboardingGate, children }: ScreenFrameProps) {
-  const entry = SCREENS.find((candidate) => candidate.slug === slug);
+export function ScreenFrame({ slug, visitor, onboardingGate, bonus = false, overlay, children }: ScreenFrameProps) {
+  const entry = (bonus ? BONUS : SCREENS).find((candidate) => candidate.slug === slug);
   const state = useScreenState(slug);
   return (
-    <AppShell visitor={visitor} onLogout={noop} notifications={NOTIFICATIONS} now={NOW} onboardingGate={onboardingGate}>
+    <AppShell
+      visitor={visitor}
+      onLogout={noop}
+      notifications={NOTIFICATIONS}
+      now={NOW}
+      onboardingGate={onboardingGate}
+      withMap={bonus}
+      toasts={overlay}
+    >
       <div className="flex flex-col gap-md">
         <nav
           aria-label="Showcase"

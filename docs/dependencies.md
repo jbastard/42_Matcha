@@ -14,6 +14,10 @@ Every npm dependency of the repository, with its justification against the libra
 | `@radix-ui/react-dialog`, `@radix-ui/react-alert-dialog`, `@radix-ui/react-popover`, `@radix-ui/react-dropdown-menu`, `@radix-ui/react-tooltip`, `@radix-ui/react-toast`, `@radix-ui/react-tabs`, `@radix-ui/react-select`, `@radix-ui/react-checkbox`, `@radix-ui/react-switch`, `@radix-ui/react-slider`, `@radix-ui/react-avatar`, `@radix-ui/react-visually-hidden` | client | Focus, keyboard and ARIA behaviour of the primitives listed in `docs/specs/ui-stack.md`, one package per primitive (ADR 0006); `@radix-ui/react-form` and the unified `radix-ui` package are absent from the tree | behaviour only; none of these packages validates input |
 | `clsx` | client | Composes class names, the only helper allowed for it (`docs/specs/ui-stack.md`) | string helper; no validation, accounts or SQL |
 | `lucide-react` | client | Line icons, imported one by one (`docs/specs/ui-stack.md`, `docs/specs/visual-identity.md`) | SVG components only |
+| `leaflet` | client | Interactive map of the Map bonus and the small place maps of Meetups (`docs/specs/interactive-map.md`, `docs/specs/meetups.md`), version 1.9, not the 2.0 beta | map rendering; no validation, accounts or SQL |
+| `leaflet.markercluster` | client | Clusters the map markers and spiders a cell at zoom 14 (`docs/specs/interactive-map.md`) | map plugin; no validation, accounts or SQL |
+| `react-easy-crop` | client | Crop frame, zoom and rotation of the gallery editor, with its stylesheet imported instead of injected (`docs/specs/gallery.md`) | image cropping UI; no validation, accounts or SQL |
+| `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` | client | Drag-and-drop and keyboard reordering of gallery photos (`docs/specs/gallery.md`); `@dnd-kit/utilities` turns a sortable transform into CSS | drag-and-drop behaviour; no validation, accounts or SQL |
 | `express` | server | HTTP router and built-in server, the micro-framework named by the subject (R-GEN-02, R-GEN-07, ADR 0001, ADR 0007) | routing and responses; no validation, accounts or SQL |
 | `helmet` | server | Sets the CSP, HSTS, `X-Content-Type-Options` and `Referrer-Policy` headers of `docs/specs/security.md` | response headers only; named as admissible by ADR 0001 |
 | `compression` | server | Gzip and Brotli response compression, since the Traefik edge has none (ADR 0009) | response encoding only; no validation, accounts or SQL |
@@ -27,6 +31,7 @@ Not shipped in the server image or the client bundle.
 |---|---|---|---|
 | `typescript` | client, server, shared | `tsc` typechecking only; Node strips types at runtime and Vite builds the client | type checker; no validation, accounts or SQL |
 | `@types/node` | server, client | Node API types for `tsc` (the client's token scripts and Vite config) | type declarations only |
+| `@types/leaflet`, `@types/leaflet.markercluster` | client | Types of Leaflet and its cluster plugin for `tsc` | type declarations only |
 | `@types/react`, `@types/react-dom` | client | React API types for `tsc` | type declarations only |
 | `@types/express`, `@types/compression`, `@types/pg` | server | Types of the server's runtime dependencies for `tsc` | type declarations only |
 | `concurrently` | root | Runs the server and Vite in parallel in `npm run dev`, with prefixed logs, stopping both together (`docs/specs/local-development.md`) | process runner; no validation, accounts or SQL |

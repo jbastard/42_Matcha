@@ -1,6 +1,6 @@
-import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Map as MapIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Button } from '../ui/Button.tsx';
+import { Button, ButtonLink } from '../ui/Button.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { Select } from '../ui/Select.tsx';
 import { RangeSlider, Slider } from '../ui/Slider.tsx';
@@ -54,6 +54,7 @@ export type CriteriaFormProps = {
   onTagQueryChange: (query: string) => void;
   errors?: FieldErrors<keyof Criteria>;
   applying?: boolean;
+  withDistance?: boolean;
 };
 
 export function CriteriaForm({
@@ -64,6 +65,7 @@ export function CriteriaForm({
   onTagQueryChange,
   errors = {},
   applying = false,
+  withDistance = true,
 }: CriteriaFormProps) {
   const [values, setValues] = useState(criteria);
 
@@ -83,14 +85,16 @@ export function CriteriaForm({
         thumbLabels={['Minimum age', 'Maximum age']}
         format={age}
       />
-      <Slider
-        label="Maximum distance"
-        min={1}
-        max={NO_LIMIT}
-        value={values.distanceMax ?? NO_LIMIT}
-        onChange={(value) => setValues({ ...values, distanceMax: value === NO_LIMIT ? null : value })}
-        format={distance}
-      />
+      {withDistance && (
+        <Slider
+          label="Maximum distance"
+          min={1}
+          max={NO_LIMIT}
+          value={values.distanceMax ?? NO_LIMIT}
+          onChange={(value) => setValues({ ...values, distanceMax: value === NO_LIMIT ? null : value })}
+          format={distance}
+        />
+      )}
       <RangeSlider
         label="Popularity Score"
         min={0}
@@ -163,5 +167,13 @@ export function SortControl({ sort, onChange }: { sort: Sort; onChange: (sort: S
         />
       )}
     </div>
+  );
+}
+
+export function MapButton({ search }: { search: string }) {
+  return (
+    <ButtonLink to={`/map${search}`} variant="secondary" icon={MapIcon} className="md:hidden">
+      Map
+    </ButtonLink>
   );
 }

@@ -21,7 +21,17 @@ export type Relation = { crushedByMe: boolean; crushedMe: boolean; connected: bo
 
 export type Presence = { online: boolean; lastSeenAt: string | null };
 
-export type NotificationType = 'crush' | 'connection' | 'visit' | 'message' | 'uncrush';
+export type NotificationType =
+  | 'crush'
+  | 'connection'
+  | 'visit'
+  | 'message'
+  | 'uncrush'
+  | 'meetup_proposed'
+  | 'meetup_accepted'
+  | 'meetup_declined'
+  | 'meetup_cancelled'
+  | 'call_missed';
 
 export type NotificationData = {
   id: string;
@@ -95,3 +105,22 @@ export type Criteria = {
 };
 
 export type FieldErrors<Field extends string> = Partial<Record<Field, string>>;
+
+export type MeetupStatus = 'proposed' | 'accepted' | 'declined' | 'cancelled' | 'expired' | 'past';
+
+export type MeetupData = {
+  id: string;
+  role: 'proposer' | 'invitee';
+  other: UserRef;
+  conversationId: string;
+  startsAt: string;
+  place: { label: string; lat: number; lng: number };
+  note: string | null;
+  status: MeetupStatus;
+  cancelledBy: 'me' | 'other' | 'connection' | null;
+  createdAt: string;
+};
+
+export type CallKind = 'audio' | 'video';
+
+export type Provider = '42' | 'github';
