@@ -1,0 +1,40 @@
+import type { ApiError } from '@matcha/shared/api/common.ts';
+import type { ApiRoutes } from '@matcha/shared/api/routes.ts';
+
+type RouteKey = keyof ApiRoutes;
+
+type RouteArgs<Route extends RouteKey> = ApiRoutes[Route] extends { body: infer Body } ? [body: Body] : [];
+
+export class ApiProtocolError extends Error {
+  readonly status: number;
+  readonly error: ApiError | null;
+
+  constructor(status: number, error: ApiError | null) {
+    super(error?.message ?? `Request failed with status ${status}`);
+    this.status = status;
+    this.error = error;
+  }
+}
+
+export async function request<Route extends RouteKey>(
+  route: Route,
+  ...args: RouteArgs<Route>
+): Promise<{ payload: ApiRoutes[Route]['response']; response: Response }> {
+  const [method, path] = route.split(' ');
+  const [body] = args;
+  const response = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = (payload as { error?: ApiError } | null)?.error ?? null;
+    throw new ApiProtocolError(response.status, error);
+  }
+  return { payload: payload as ApiRoutes[Route]['response'], response };
+}
+
+export async function api<Route extends RouteKey>(route: Route, ...args: RouteArgs<Route>): Promise<ApiRoutes[Route]['response']> {
+  return (await request(route, ...args)).payload;
+}

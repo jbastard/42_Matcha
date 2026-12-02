@@ -1,0 +1,51 @@
+import type { Queries } from './db.ts';
+import { hashToken } from './tokens.ts';
+
+const DAY_MS = 86_400_000;
+
+export const SESSION_IDLE_MS = 7 * DAY_MS;
+export const SESSION_ABSOLUTE_MS = 30 * DAY_MS;
+
+export type SessionUser = { id: string; username: string };
+
+export async function insertSession(
+  tx: Queries,
+  { token, userId, createdAt }: { token: string; userId: string; createdAt: Date },
+): Promise<void> {
+  await tx.query('INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ($1, $2, $3, $3, $4)', [
+    hashToken(token),
+    userId,
+    createdAt,
+    new Date(createdAt.getTime() + SESSION_ABSOLUTE_MS),
+  ]);
+}
+
+export async function useSession(tx: Queries, { token, now }: { token: string; now: Date }): Promise<SessionUser | null> {
+  const idleSince = new Date(now.getTime() - SESSION_IDLE_MS);
+  const row = await tx.one<{ id: string; username: string }>(
+    `UPDATE sessions SET last_used_at = $2
+     FROM users
+     WHERE sessions.token_hash = $1 AND users.id = sessions.user_id AND sessions.expires_at > $2 AND sessions.last_used_at > $3
+     RETURNING users.id, users.username`,
+    [hashToken(token), now, idleSince],
+  );
+  if (row === null) {
+    await tx.query('DELETE FROM sessions WHERE token_hash = $1 AND (expires_at <= $2 OR last_used_at <= $3)', [
+      hashToken(token),
+      now,
+      idleSince,
+    ]);
+  }
+  return row;
+}
+
+export async function deleteSession(tx: Queries, token: string): Promise<void> {
+  await tx.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
+}
+
+export async function deleteSessionsOf(tx: Queries, userId: string, exceptToken: string | null = null): Promise<void> {
+  await tx.query('DELETE FROM sessions WHERE user_id = $1 AND ($2::bytea IS NULL OR token_hash <> $2)', [
+    userId,
+    exceptToken === null ? null : hashToken(exceptToken),
+  ]);
+}

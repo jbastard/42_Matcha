@@ -29,11 +29,11 @@ type FormProps<Values, Field extends string> = {
 
 type SettingsScreenProps = {
   me: MeData;
-  account: FormProps<AccountValues, keyof AccountValues>;
-  emailChange: FormProps<EmailChangeValues, keyof EmailChangeValues> & { onCancelPending: () => void; cancelling?: boolean };
+  account?: FormProps<AccountValues, keyof AccountValues>;
+  emailChange?: FormProps<EmailChangeValues, keyof EmailChangeValues> & { onCancelPending: () => void; cancelling?: boolean };
   passwordChange: FormProps<PasswordChangeValues, keyof PasswordChangeValues>;
-  blocked: { users: BlockedUserData[]; onUnblock: (id: string) => void; unblockingId?: string };
-  deletion: FormProps<string, 'currentPassword'> & { defaultOpen?: boolean };
+  blocked?: { users: BlockedUserData[]; onUnblock: (id: string) => void; unblockingId?: string };
+  deletion?: FormProps<string, 'currentPassword'> & { defaultOpen?: boolean };
   linkedAccounts?: LinkedAccountsProps;
 };
 
@@ -72,7 +72,7 @@ function SubmitRow({ label, submitting }: { label: string; submitting?: boolean 
   );
 }
 
-function AccountForm({ me, onSubmit, submitting, errors = {}, formError, done }: { me: MeData } & SettingsScreenProps['account']) {
+function AccountForm({ me, onSubmit, submitting, errors = {}, formError, done }: { me: MeData } & NonNullable<SettingsScreenProps['account']>) {
   const [values, setValues] = useState<AccountValues>({ firstName: me.firstName, lastName: me.lastName });
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -89,6 +89,19 @@ function AccountForm({ me, onSubmit, submitting, errors = {}, formError, done }:
       </div>
       <SubmitRow label="Save names" submitting={submitting} />
     </form>
+  );
+}
+
+function ReadOnlyAccount({ me }: { me: MeData }) {
+  return (
+    <div className="flex flex-col gap-sm">
+      <TextField label="Username" value={me.username} onChange={() => {}} readOnly />
+      <div className="grid gap-sm md:grid-cols-2">
+        <TextField label="First name" value={me.firstName} onChange={() => {}} readOnly />
+        <TextField label="Last name" value={me.lastName} onChange={() => {}} readOnly />
+      </div>
+      <TextField label="Email" value={me.email} onChange={() => {}} readOnly />
+    </div>
   );
 }
 
@@ -109,7 +122,7 @@ function SetPasswordPrompt({ action }: { action: string }) {
   );
 }
 
-function EmailForm({ me, onSubmit, submitting, errors = {}, formError, onCancelPending, cancelling }: { me: MeData } & SettingsScreenProps['emailChange']) {
+function EmailForm({ me, onSubmit, submitting, errors = {}, formError, onCancelPending, cancelling }: { me: MeData } & NonNullable<SettingsScreenProps['emailChange']>) {
   const [values, setValues] = useState<EmailChangeValues>({ email: '', currentPassword: '' });
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -184,7 +197,7 @@ function PasswordForm({ onSubmit, submitting, errors = {}, formError, done }: Se
   );
 }
 
-function BlockedList({ users, onUnblock, unblockingId }: SettingsScreenProps['blocked']) {
+function BlockedList({ users, onUnblock, unblockingId }: NonNullable<SettingsScreenProps['blocked']>) {
   if (users.length === 0) return <EmptyState icon={UserRoundX} message="You haven't blocked anyone." />;
   return (
     <ul className="flex flex-col divide-y divide-border">
@@ -213,7 +226,7 @@ function BlockedList({ users, onUnblock, unblockingId }: SettingsScreenProps['bl
   );
 }
 
-function DeleteAccount({ onSubmit, submitting, errors = {}, formError, defaultOpen }: SettingsScreenProps['deletion']) {
+function DeleteAccount({ onSubmit, submitting, errors = {}, formError, defaultOpen }: NonNullable<SettingsScreenProps['deletion']>) {
   const [password, setPassword] = useState('');
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -288,11 +301,13 @@ export function SettingsScreen({ me, account, emailChange, passwordChange, block
     <div className="mx-auto flex w-full max-w-prose flex-col gap-md">
       <PageTitle title="Settings" />
       <Section id="settings-account" title="Account">
-        <AccountForm me={me} {...account} />
+        {account ? <AccountForm me={me} {...account} /> : <ReadOnlyAccount me={me} />}
       </Section>
-      <Section id="settings-email" title="Email" intro="We send a confirmation link to the new address before it replaces the current one.">
-        <EmailForm me={me} {...emailChange} />
-      </Section>
+      {emailChange && (
+        <Section id="settings-email" title="Email" intro="We send a confirmation link to the new address before it replaces the current one.">
+          <EmailForm me={me} {...emailChange} />
+        </Section>
+      )}
       <Section id="settings-password" title="Password">
         {me.hasPassword ? (
           <PasswordForm {...passwordChange} />
@@ -309,18 +324,22 @@ export function SettingsScreen({ me, account, emailChange, passwordChange, block
           <LinkedAccounts hasPassword={me.hasPassword} {...linkedAccounts} />
         </Section>
       )}
-      <Section id="settings-blocked" title="Blocked users" intro="Unblocking makes you visible to each other again. Crushes removed by the block stay removed.">
-        <BlockedList {...blocked} />
-      </Section>
-      <Section id="settings-delete" title="Delete account" intro="Permanent and immediate. Your username and email become free again.">
-        {me.hasPassword ? (
-          <div>
-            <DeleteAccount {...deletion} />
-          </div>
-        ) : (
-          <SetPasswordPrompt action="delete your account" />
-        )}
-      </Section>
+      {blocked && (
+        <Section id="settings-blocked" title="Blocked users" intro="Unblocking makes you visible to each other again. Crushes removed by the block stay removed.">
+          <BlockedList {...blocked} />
+        </Section>
+      )}
+      {deletion && (
+        <Section id="settings-delete" title="Delete account" intro="Permanent and immediate. Your username and email become free again.">
+          {me.hasPassword ? (
+            <div>
+              <DeleteAccount {...deletion} />
+            </div>
+          ) : (
+            <SetPasswordPrompt action="delete your account" />
+          )}
+        </Section>
+      )}
     </div>
   );
 }

@@ -1,20 +1,38 @@
 import compression from 'compression';
 import express, { type ErrorRequestHandler, type Request, type RequestHandler } from 'express';
 import helmet from 'helmet';
-import type { ApiError, HealthResponse } from '@matcha/shared/api.ts';
+import type { HealthResponse } from '@matcha/shared/api/common.ts';
+import { apiError } from './api.ts';
+import { createAuthRouter } from './auth-routes.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 import type { Logger } from './logger.ts';
+import type { Mailer } from './mailer.ts';
+import { createMeRouter } from './me-routes.ts';
+import { createRateLimiter } from './rate-limit.ts';
+import { loadSession } from './session-middleware.ts';
+import { createSessionRouter } from './session-routes.ts';
 
 export type AppDeps = {
   config: Config;
   db: Db;
   logger: Logger;
+  mailer: Mailer;
   version: string;
   clientDir: string;
 };
 
 const HEALTH_TIMEOUT_MS = 1000;
+const GLOBAL_RATE_WINDOW_MS = 60_000;
+const JSON_BODY_LIMIT = '16kb';
+const SAFE_METHODS = ['GET', 'HEAD'];
+
+const BODY_ERRORS: Record<string, { status: number; code: string; message: string }> = {
+  'entity.too.large': { status: 413, code: 'payload_too_large', message: 'The request body is too large.' },
+  'entity.parse.failed': { status: 400, code: 'invalid_request', message: 'The request body is not valid JSON.' },
+  'charset.unsupported': { status: 415, code: 'unsupported_media_type', message: 'The request body must be UTF-8 JSON.' },
+  'encoding.unsupported': { status: 415, code: 'unsupported_media_type', message: 'The request body must not be compressed.' },
+};
 
 const PERMISSIONS_POLICY = [
   'camera=(self)',
@@ -67,10 +85,6 @@ const securityHeaders = helmet({
   xXssProtection: false,
 });
 
-function apiError(code: string, message: string): { error: ApiError } {
-  return { error: { code, message } };
-}
-
 function requestPath(req: Request): string {
   return req.originalUrl.split('?')[0];
 }
@@ -83,7 +97,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-export function createApp({ config, db, logger, version, clientDir }: AppDeps): express.Express {
+export function createApp({ config, db, logger, mailer, version, clientDir }: AppDeps): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -116,11 +130,33 @@ export function createApp({ config, db, logger, version, clientDir }: AppDeps): 
     }
   });
 
+  const limitRate = createRateLimiter(logger);
   const api = express.Router();
   api.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
+  api.use(limitRate({ limit: config.rateLimits.global, windowMs: GLOBAL_RATE_WINDOW_MS }));
+  api.use((req, res, next) => {
+    if (!SAFE_METHODS.includes(req.method) && req.get('Origin') !== config.publicUrl) {
+      res.status(403).json(apiError('forbidden', 'This request does not come from the application.'));
+      return;
+    }
+    next();
+  });
+  api.use((req, res, next) => {
+    const hasBody = Number(req.get('Content-Length') ?? 0) > 0 || req.get('Transfer-Encoding') !== undefined;
+    if (hasBody && !req.is('application/json')) {
+      res.status(415).json(apiError('unsupported_media_type', 'The request body must be application/json.'));
+      return;
+    }
+    next();
+  });
+  api.use(express.json({ limit: JSON_BODY_LIMIT }));
+  api.use(loadSession(db));
+  api.use('/session', createSessionRouter({ version }));
+  api.use('/auth', createAuthRouter({ config, db, logger, mailer, version, limitRate }));
+  api.use('/me', createMeRouter({ config, db, logger, mailer, limitRate }));
   api.use((_req, res) => {
     res.status(404).json(apiError('not_found', 'This API route does not exist.'));
   });
@@ -134,6 +170,11 @@ export function createApp({ config, db, logger, version, clientDir }: AppDeps): 
   });
 
   const handleError: ErrorRequestHandler = (error, req, res, next) => {
+    const bodyError = BODY_ERRORS[(error as { type?: string }).type ?? ''];
+    if (bodyError && !res.headersSent) {
+      res.status(bodyError.status).json(apiError(bodyError.code, bodyError.message));
+      return;
+    }
     logger.error('Unhandled error', {
       method: req.method,
       path: requestPath(req),

@@ -8,6 +8,9 @@ export type Config = {
   publicUrl: string;
   databaseUrl: string;
   databaseUrlTest: string | null;
+  rateLimits: { global: number; registration: number; login: number; loginIp: number; resend: number; resendIp: number; passwordReset: number; passwordResetIp: number; sensitiveAccount: number; emailChange: number };
+  smtp: { host: string; port: number; secure: boolean; user: string | null; pass: string | null };
+  mailFrom: string;
 };
 
 export type ConfigResult =
@@ -68,17 +71,98 @@ export function parseConfig(env: Env): ConfigResult {
     return parsed.origin;
   }
 
+  function positiveInteger(name: string, fallback: number): number | null {
+    const value = env[name]?.trim();
+    if (!value) return fallback;
+    if (!/^\d+$/.test(value) || Number(value) < 1) {
+      errors.push(`${name} must be a positive whole number`);
+      return null;
+    }
+    return Number(value);
+  }
+
+  function boolean(name: string, fallback: boolean): boolean | null {
+    const value = env[name]?.trim();
+    if (!value) return fallback;
+    if (value !== 'true' && value !== 'false') {
+      errors.push(`${name} must be true or false`);
+      return null;
+    }
+    return value === 'true';
+  }
+
+  function optional(name: string): string | null {
+    return env[name]?.trim() || null;
+  }
+
   const postgres = ['postgres:', 'postgresql:'];
   const parsedNodeEnv = nodeEnv();
   const parsedPort = port('PORT');
   const publicUrl = origin('PUBLIC_URL');
   const databaseUrl = url('DATABASE_URL', postgres);
   const databaseUrlTest = parsedNodeEnv === 'test' ? url('DATABASE_URL_TEST', postgres) : null;
+  const rateLimitGlobal = positiveInteger('RATE_LIMIT_GLOBAL', 600);
+  const rateLimitRegistration = positiveInteger('RATE_LIMIT_REGISTRATION', 5);
+  const rateLimitLogin = positiveInteger('RATE_LIMIT_LOGIN', 10);
+  const rateLimitLoginIp = positiveInteger('RATE_LIMIT_LOGIN_IP', 100);
+  const rateLimitResend = positiveInteger('RATE_LIMIT_RESEND', 3);
+  const rateLimitResendIp = positiveInteger('RATE_LIMIT_RESEND_IP', 10);
+  const rateLimitPasswordReset = positiveInteger('RATE_LIMIT_PASSWORD_RESET', 3);
+  const rateLimitPasswordResetIp = positiveInteger('RATE_LIMIT_PASSWORD_RESET_IP', 10);
+  const rateLimitSensitiveAccount = positiveInteger('RATE_LIMIT_SENSITIVE_ACCOUNT', 5);
+  const rateLimitEmailChange = positiveInteger('RATE_LIMIT_EMAIL_CHANGE', 3);
+  const smtpHost = required('SMTP_HOST');
+  const smtpPort = port('SMTP_PORT');
+  const smtpSecure = boolean('SMTP_SECURE', false);
+  const mailFrom = required('MAIL_FROM');
 
-  if (parsedNodeEnv === null || parsedPort === null || publicUrl === null || databaseUrl === null || errors.length > 0) {
+  if (
+    parsedNodeEnv === null ||
+    parsedPort === null ||
+    publicUrl === null ||
+    databaseUrl === null ||
+    rateLimitGlobal === null ||
+    rateLimitRegistration === null ||
+    rateLimitLogin === null ||
+    rateLimitLoginIp === null ||
+    rateLimitResend === null ||
+    rateLimitResendIp === null ||
+    rateLimitPasswordReset === null ||
+    rateLimitPasswordResetIp === null ||
+    rateLimitSensitiveAccount === null ||
+    rateLimitEmailChange === null ||
+    smtpHost === null ||
+    smtpPort === null ||
+    smtpSecure === null ||
+    mailFrom === null ||
+    errors.length > 0
+  ) {
     return { ok: false, errors };
   }
-  return { ok: true, config: { nodeEnv: parsedNodeEnv, port: parsedPort, publicUrl, databaseUrl, databaseUrlTest } };
+  return {
+    ok: true,
+    config: {
+      nodeEnv: parsedNodeEnv,
+      port: parsedPort,
+      publicUrl,
+      databaseUrl,
+      databaseUrlTest,
+      rateLimits: {
+        global: rateLimitGlobal,
+        registration: rateLimitRegistration,
+        login: rateLimitLogin,
+        loginIp: rateLimitLoginIp,
+        resend: rateLimitResend,
+        resendIp: rateLimitResendIp,
+        passwordReset: rateLimitPasswordReset,
+        passwordResetIp: rateLimitPasswordResetIp,
+        sensitiveAccount: rateLimitSensitiveAccount,
+        emailChange: rateLimitEmailChange,
+      },
+      smtp: { host: smtpHost, port: smtpPort, secure: smtpSecure, user: optional('SMTP_USER'), pass: optional('SMTP_PASS') },
+      mailFrom,
+    },
+  };
 }
 
 export function loadConfig(): Config {

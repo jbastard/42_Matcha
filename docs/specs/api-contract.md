@@ -175,7 +175,7 @@ Behaviour in `docs/specs/authentication.md`.
 | `POST /api/auth/password-reset/request` | public | `email` | `{ ok: true }`, whether or not the email exists | `rate_limited` |
 | `POST /api/auth/password-reset` | public | `token, password` | `{ ok: true }` | `invalid_token`, `validation_failed` |
 | `POST /api/auth/email-change/confirm` | public | `token` | `{ ok: true }` | `invalid_token`, `validation_failed` (address taken meanwhile) |
-| `POST /api/auth/logout` | auth | | `{}` | |
+| `POST /api/auth/logout` | public | | `{}` | |
 
 ### Me
 
@@ -183,10 +183,10 @@ Behaviour in `docs/specs/authentication.md`.
 |---|---|---|---|---|
 | `GET /api/me` | auth | | `Me` | |
 | `PATCH /api/me` | auth | any of `firstName, lastName, gender, interestedIn, biography, birthDate` | `Me` | |
-| `PUT /api/me/password` | auth | `currentPassword, newPassword` | `{ ok: true }` | `wrong_password`, `validation_failed` |
+| `PUT /api/me/password` | auth | `currentPassword, newPassword` | `{ ok: true }` | `wrong_password`, `password_required`, `validation_failed`, `rate_limited` |
 | `PUT /api/me/email` | auth | `email, currentPassword` | `{ ok: true, me: Me }` | `wrong_password`, `password_required`, `validation_failed` (address taken), `rate_limited` |
 | `DELETE /api/me/email/pending` | auth | | `Me` | |
-| `DELETE /api/me` | auth | `currentPassword` | `{ ok: true }`, session cookie cleared | `wrong_password`, `password_required` |
+| `DELETE /api/me` | auth | `currentPassword` | `{ ok: true }`, session cookie cleared | `wrong_password`, `password_required`, `rate_limited` |
 | `GET /api/me/blocks` | auth | | `BlockedUser[]`, newest first, not paged | |
 | `PUT /api/me/tags` | auth | `tags: string[]` (1..10 normalised names; unknown ones are created) | `Me` | |
 | `GET /api/tags` | auth | `prefix` | `string[]`, at most 10 existing tags by usage | |

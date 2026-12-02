@@ -1,0 +1,48 @@
+import type {
+  EmailChangeConfirmBody,
+  EmailChangeConfirmResponse,
+  LoginBody,
+  LoginResponse,
+  LogoutResponse,
+  PasswordResetBody,
+  PasswordResetRequestBody,
+  PasswordResetRequestResponse,
+  PasswordResetResponse,
+  RegisterBody,
+  RegisterResponse,
+  VerifyBody,
+  VerifyResendBody,
+  VerifyResendResponse,
+  VerifyResponse,
+} from './auth.ts';
+import type {
+  DeleteAccountBody,
+  DeleteAccountResponse,
+  EmailChangeBody,
+  EmailChangeResponse,
+  Me,
+  PasswordChangeBody,
+  PasswordChangeResponse,
+} from './me.ts';
+import type { SessionResponse } from './session.ts';
+
+type Route = { query?: Record<string, string>; body?: unknown; response: unknown };
+
+type RouteMap<Routes extends Record<string, Route>> = Routes;
+
+export type ApiRoutes = RouteMap<{
+  'GET /api/session': { response: SessionResponse };
+  'POST /api/auth/register': { body: RegisterBody; response: RegisterResponse };
+  'POST /api/auth/verify': { body: VerifyBody; response: VerifyResponse };
+  'POST /api/auth/verify/resend': { body: VerifyResendBody; response: VerifyResendResponse };
+  'POST /api/auth/login': { body: LoginBody; response: LoginResponse };
+  'POST /api/auth/logout': { response: LogoutResponse };
+  'POST /api/auth/password-reset/request': { body: PasswordResetRequestBody; response: PasswordResetRequestResponse };
+  'POST /api/auth/password-reset': { body: PasswordResetBody; response: PasswordResetResponse };
+  'POST /api/auth/email-change/confirm': { body: EmailChangeConfirmBody; response: EmailChangeConfirmResponse };
+  'GET /api/me': { response: Me };
+  'PUT /api/me/password': { body: PasswordChangeBody; response: PasswordChangeResponse };
+  'PUT /api/me/email': { body: EmailChangeBody; response: EmailChangeResponse };
+  'DELETE /api/me/email/pending': { response: Me };
+  'DELETE /api/me': { body: DeleteAccountBody; response: DeleteAccountResponse };
+}>;
