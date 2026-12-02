@@ -142,6 +142,92 @@ describe('me', () => {
     });
   });
 
+  describe('DELETE /api/me', () => {
+    const remove = (cookie: string, body: unknown) => sendJson(app, 'DELETE', '/api/me', body, asCookie(cookie));
+    const count = async (table: string, userId: string) =>
+      Number((await app.db.one<{ count: string }>(`SELECT count(*) FROM ${table} WHERE ${table === 'users' ? 'id' : 'user_id'} = $1`, [userId]))?.count);
+
+    it('answers 401 without a session', async () => {
+      const response = await sendJson(app, 'DELETE', '/api/me', { currentPassword: 'x' });
+      assert.equal(response.status, 401);
+    });
+
+    it('answers 400 for a body without currentPassword', async () => {
+      const cookie = await logIn(app, await createUser(app.db));
+      assert.equal((await remove(cookie, {})).status, 400);
+    });
+
+    it('answers wrong_password and deletes nothing', async () => {
+      const user = await createUser(app.db);
+      const cookie = await logIn(app, user);
+      const failure = await failureOf(await remove(cookie, { currentPassword: 'not the password' }));
+      assert.equal(failure.error.code, 'wrong_password');
+      assert.ok(failure.error.fields?.currentPassword);
+      assert.equal(infoLogs('Failed password check').length, 1);
+      assert.equal((await getJson(app, '/api/me', asCookie(cookie))).status, 200);
+    });
+
+    it('answers password_required for a user without a password and deletes nothing', async () => {
+      const user = await createUser(app.db);
+      const cookie = await logIn(app, user);
+      await app.db.query('UPDATE users SET password_hash = NULL WHERE id = $1', [user.id]);
+      const failure = await failureOf(await remove(cookie, { currentPassword: 'anything' }));
+      assert.equal(failure.error.code, 'password_required');
+      assert.equal(await count('users', user.id), 1);
+    });
+
+    it('removes the user, sessions and tokens, clears the cookie and logs every session out', async () => {
+      const user = await createUser(app.db);
+      const other = await createUser(app.db);
+      const here = await logIn(app, user);
+      const elsewhere = await logIn(app, user);
+      const otherCookie = await logIn(app, other);
+      await app.db.query(
+        "INSERT INTO one_time_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, 'password_reset', $2, now() + interval '1 hour')",
+        [user.id, Buffer.from('token')],
+      );
+
+      const response = await remove(here, { currentPassword: user.password });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { ok: true });
+      assert.match(response.headers.get('set-cookie') ?? '', /__Host-sid=;.*(Max-Age=0|Expires=Thu, 01 Jan 1970)/i);
+
+      assert.equal(await count('users', user.id), 0);
+      assert.equal(await count('sessions', user.id), 0);
+      assert.equal(await count('one_time_tokens', user.id), 0);
+      assert.equal((await getJson(app, '/api/me', asCookie(here))).status, 401);
+      assert.equal((await getJson(app, '/api/me', asCookie(elsewhere))).status, 401);
+      assert.equal((await getJson(app, '/api/me', asCookie(otherCookie))).status, 200);
+    });
+
+    it('frees the username and email for a new registration', async () => {
+      const user = await createUser(app.db);
+      const cookie = await logIn(app, user);
+      await remove(cookie, { currentPassword: user.password });
+      const response = await postJson(app, '/api/auth/register', {
+        email: user.email,
+        username: user.username,
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        password: NEW_PASSWORD,
+      });
+      assert.equal(((await response.json()) as { ok: boolean }).ok, true);
+    });
+
+    it('shares the sensitive account limit with the password change', async () => {
+      const user = await createUser(app.db);
+      const cookie = await logIn(app, user);
+      for (let call = 1; call <= 5; call += 1) {
+        const path = call % 2 === 0 ? '/api/me' : '/api/me/password';
+        const method = call % 2 === 0 ? 'DELETE' : 'PUT';
+        const body = call % 2 === 0 ? { currentPassword: 'wrong one' } : { currentPassword: 'wrong one', newPassword: NEW_PASSWORD };
+        assert.equal((await failureOf(await sendJson(app, method, path, body, asCookie(cookie)))).error.code, 'wrong_password');
+      }
+      assert.equal((await failureOf(await remove(cookie, { currentPassword: user.password }))).error.code, 'rate_limited');
+      assert.equal(await count('users', user.id), 1);
+    });
+  });
+
   describe('sensitive account limit', () => {
     it('answers rate_limited from the sixth call in the window, per user', async () => {
       const user = await createUser(app.db);

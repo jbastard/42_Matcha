@@ -13,7 +13,7 @@ export function Guard({ access }: { access: Access }) {
   const [params] = useSearchParams();
 
   if (state.status !== 'ready') return null;
-  const { visitor, signedOut } = state;
+  const { visitor, signedOut, accountDeleted } = state;
   const loggedIn = visitor.state !== 'logged-out';
 
   if (access === 'public' && loggedIn) {
@@ -21,7 +21,7 @@ export function Guard({ access }: { access: Access }) {
     return <Navigate to={returnTo === null ? homeOf(visitor) : safeReturnPath(returnTo)} replace />;
   }
   if (access === 'auth' && !loggedIn) {
-    const target = signedOut ? '/login' : `/login?${RETURN_PARAM}=${encodeURIComponent(location.pathname + location.search)}`;
+    const target = accountDeleted ? '/' : signedOut ? '/login' : `/login?${RETURN_PARAM}=${encodeURIComponent(location.pathname + location.search)}`;
     return <Navigate to={target} replace />;
   }
   return <Outlet />;

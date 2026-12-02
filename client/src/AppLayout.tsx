@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import { SessionProvider, useSession } from './session.tsx';
 import { Button } from './ui/Button.tsx';
+import { Toast } from './ui/Toast.tsx';
 import { AppShell } from './ui/shell/AppShell.tsx';
 
 function Shell() {
@@ -28,7 +29,12 @@ function Shell() {
   }
 
   return (
-    <AppShell visitor={state.visitor} onLogout={() => void logOut()} loggingOut={loggingOut}>
+    <AppShell
+      visitor={state.visitor}
+      onLogout={() => void logOut()}
+      loggingOut={loggingOut}
+      toasts={state.accountDeleted && <Toast defaultOpen title="Your account has been deleted." description="Your username and email are free again." />}
+    >
       <Outlet />
     </AppShell>
   );

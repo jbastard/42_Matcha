@@ -6,12 +6,13 @@ import type { Visitor } from './ui/shell/visitor.ts';
 type SessionState =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; visitor: Visitor; signedOut: boolean };
+  | { status: 'ready'; visitor: Visitor; signedOut: boolean; accountDeleted: boolean };
 
 type SessionContextValue = {
   state: SessionState;
   signIn: (session: SessionResponse) => void;
   signOut: () => Promise<void>;
+  dropDeletedAccount: () => void;
   reload: () => void;
   refresh: () => void;
 };
@@ -33,7 +34,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let current = true;
     api('GET /api/session')
       .then((session) => {
-        if (current) setState({ status: 'ready', visitor: visitorOf(session), signedOut: false });
+        if (current) setState({ status: 'ready', visitor: visitorOf(session), signedOut: false, accountDeleted: false });
       })
       .catch(() => {
         if (current) setState({ status: 'error' });
@@ -44,7 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [attempt]);
 
   const signIn = useCallback((session: SessionResponse) => {
-    setState({ status: 'ready', visitor: visitorOf(session), signedOut: false });
+    setState({ status: 'ready', visitor: visitorOf(session), signedOut: false, accountDeleted: false });
   }, []);
 
   const signOut = useCallback(async () => {
@@ -53,7 +54,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch {
       // The session is already gone server-side when logout is refused, so the visitor is logged out either way.
     }
-    setState({ status: 'ready', visitor: { state: 'logged-out' }, signedOut: true });
+    setState({ status: 'ready', visitor: { state: 'logged-out' }, signedOut: true, accountDeleted: false });
+  }, []);
+
+  const dropDeletedAccount = useCallback(() => {
+    setState({ status: 'ready', visitor: { state: 'logged-out' }, signedOut: true, accountDeleted: true });
   }, []);
 
   const reload = useCallback(() => {
@@ -65,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAttempt((value) => value + 1);
   }, []);
 
-  const value = useMemo(() => ({ state, signIn, signOut, reload, refresh }), [state, signIn, signOut, reload, refresh]);
+  const value = useMemo(() => ({ state, signIn, signOut, dropDeletedAccount, reload, refresh }), [state, signIn, signOut, dropDeletedAccount, reload, refresh]);
   return <SessionContext value={value}>{children}</SessionContext>;
 }
 

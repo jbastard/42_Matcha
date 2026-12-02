@@ -137,3 +137,7 @@ export async function applyPendingEmail(tx: Queries, userId: string): Promise<{ 
   );
   return row && { previousEmail: row.previous_email, newEmail: row.new_email, firstName: row.first_name };
 }
+
+export async function deleteUser(tx: Queries, userId: string): Promise<void> {
+  await tx.query('DELETE FROM users WHERE id = $1', [userId]);
+}

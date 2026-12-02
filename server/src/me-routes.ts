@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
 import type { Me } from '@matcha/shared/api/me.ts';
-import { validateEmailChange, validatePasswordChange } from '@matcha/shared/validation.ts';
+import { validateDeleteAccount, validateEmailChange, validatePasswordChange } from '@matcha/shared/validation.ts';
 import { apiError, businessFailure, type ApiHandler } from './api.ts';
 import type { Config } from './config.ts';
 import { now } from './clock.ts';
@@ -11,10 +11,10 @@ import type { Mailer } from './mailer.ts';
 import { deleteTokensOf, issueToken } from './one-time-tokens.ts';
 import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPassword } from './password.ts';
 import type { createRateLimiter } from './rate-limit.ts';
-import { requireAuth } from './session-middleware.ts';
+import { clearSessionCookie, requireAuth } from './session-middleware.ts';
 import { deleteSessionsOf } from './sessions.ts';
 import { generateToken } from './tokens.ts';
-import { findAccount, findByEmail, findPasswordContext, findPasswordHash, replacePassword, setPendingEmail } from './users.ts';
+import { deleteUser, findAccount, findByEmail, findPasswordContext, findPasswordHash, replacePassword, setPendingEmail } from './users.ts';
 
 const SENSITIVE_ACCOUNT_WINDOW_MS = 15 * 60_000;
 const HOUR_MS = 3_600_000;
@@ -169,7 +169,33 @@ export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps
     res.json(me);
   };
 
+  const deleteAccount: ApiHandler<'DELETE /api/me'> = async (req, res) => {
+    const session = req.session;
+    if (!session) return;
+    const parsed = validateDeleteAccount(req.body);
+    if (!parsed.ok) {
+      res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      return;
+    }
+    const { currentPassword } = parsed.value;
+    const currentHash = await findPasswordHash(db, session.user.id);
+    if (currentHash === null) {
+      await verifyAgainstDummy(currentPassword);
+      res.json(businessFailure('password_required', 'Set a password first.'));
+      return;
+    }
+    if (!(await verifyPassword(currentHash, currentPassword))) {
+      logger.info('Failed password check', { route: 'DELETE /api/me', username: session.user.username, ip: req.ip });
+      res.json(businessFailure('wrong_password', 'The current password is wrong.', { currentPassword: 'This password is wrong.' }));
+      return;
+    }
+    await db.transaction((tx) => deleteUser(tx, session.user.id));
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  };
+
   router.get('/', requireAuth, read);
+  router.delete('/', requireAuth, limitSensitiveAccount, deleteAccount);
   router.put('/email', requireAuth, limitEmailChange, changeEmail);
   router.delete('/email/pending', requireAuth, cancelPendingEmail);
   router.put('/password', requireAuth, limitSensitiveAccount, changePassword);
