@@ -265,10 +265,19 @@ type Message = { id: string; conversationId: string; senderId: string; body: str
 | `GET /api/counts` | complete | | `Counts`, refetched on every `/ws` (re)connection |
 
 ```ts
-type Notification = { id: string; type: NotificationType; actor: UserRef; createdAt: string; read: boolean };
+type Notification = {
+  id: string;
+  type: NotificationType;
+  actor: UserRef;
+  conversationId: string | null;
+  createdAt: string;
+  read: boolean;
+};
 ```
 
 `NotificationType` is the open union of `docs/specs/chat-and-notifications.md`.
+
+`conversationId` is the Conversation of the recipient and the actor for the types whose row links to it: the Meetup types of `docs/specs/meetups.md` and `call_missed` of `docs/specs/calls.md`. It is `null` for every other type, whose row links to the actor's profile. If the Connection has broken since, the link opens the closed Conversation (`open: false`).
 
 ## WebSocket `/ws`
 
