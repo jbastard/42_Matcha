@@ -8,7 +8,9 @@ export type Config = {
   publicUrl: string;
   databaseUrl: string;
   databaseUrlTest: string | null;
-  rateLimits: { global: number };
+  rateLimits: { global: number; registration: number };
+  smtp: { host: string; port: number; secure: boolean; user: string | null; pass: string | null };
+  mailFrom: string;
 };
 
 export type ConfigResult =
@@ -79,6 +81,20 @@ export function parseConfig(env: Env): ConfigResult {
     return Number(value);
   }
 
+  function boolean(name: string, fallback: boolean): boolean | null {
+    const value = env[name]?.trim();
+    if (!value) return fallback;
+    if (value !== 'true' && value !== 'false') {
+      errors.push(`${name} must be true or false`);
+      return null;
+    }
+    return value === 'true';
+  }
+
+  function optional(name: string): string | null {
+    return env[name]?.trim() || null;
+  }
+
   const postgres = ['postgres:', 'postgresql:'];
   const parsedNodeEnv = nodeEnv();
   const parsedPort = port('PORT');
@@ -86,6 +102,11 @@ export function parseConfig(env: Env): ConfigResult {
   const databaseUrl = url('DATABASE_URL', postgres);
   const databaseUrlTest = parsedNodeEnv === 'test' ? url('DATABASE_URL_TEST', postgres) : null;
   const rateLimitGlobal = positiveInteger('RATE_LIMIT_GLOBAL', 600);
+  const rateLimitRegistration = positiveInteger('RATE_LIMIT_REGISTRATION', 5);
+  const smtpHost = required('SMTP_HOST');
+  const smtpPort = port('SMTP_PORT');
+  const smtpSecure = boolean('SMTP_SECURE', false);
+  const mailFrom = required('MAIL_FROM');
 
   if (
     parsedNodeEnv === null ||
@@ -93,6 +114,11 @@ export function parseConfig(env: Env): ConfigResult {
     publicUrl === null ||
     databaseUrl === null ||
     rateLimitGlobal === null ||
+    rateLimitRegistration === null ||
+    smtpHost === null ||
+    smtpPort === null ||
+    smtpSecure === null ||
+    mailFrom === null ||
     errors.length > 0
   ) {
     return { ok: false, errors };
@@ -105,7 +131,9 @@ export function parseConfig(env: Env): ConfigResult {
       publicUrl,
       databaseUrl,
       databaseUrlTest,
-      rateLimits: { global: rateLimitGlobal },
+      rateLimits: { global: rateLimitGlobal, registration: rateLimitRegistration },
+      smtp: { host: smtpHost, port: smtpPort, secure: smtpSecure, user: optional('SMTP_USER'), pass: optional('SMTP_PASS') },
+      mailFrom,
     },
   };
 }

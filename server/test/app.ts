@@ -1,23 +1,24 @@
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { createApp } from '../src/app.ts';
-import type { Config } from '../src/config.ts';
 import { createDb, type Db } from '../src/db.ts';
 import { createLogger, type Logger } from '../src/logger.ts';
+import { createMailer } from '../src/mailer.ts';
 import { readVersion } from '../src/version.ts';
-import { testConfig } from './config.ts';
+import { testConfig, type ConfigOverrides } from './config.ts';
 import { testLogger } from './logs.ts';
 
 export const silentLogger: Logger = createLogger({ write: () => true });
 
 export type TestApp = {
+  db: Db;
   url: string;
   origin: string;
   close(): Promise<void>;
 };
 
 export type TestAppOptions = {
-  config?: Partial<Config>;
+  config?: ConfigOverrides;
   db?: Db;
 };
 
@@ -28,6 +29,7 @@ export async function startApp(options: TestAppOptions = {}): Promise<TestApp> {
     config,
     db,
     logger: testLogger,
+    mailer: createMailer(config),
     version: readVersion(),
     clientDir: join(import.meta.dirname, 'fixtures/client'),
   });
@@ -38,6 +40,7 @@ export async function startApp(options: TestAppOptions = {}): Promise<TestApp> {
   });
   const { port } = server.address() as AddressInfo;
   return {
+    db,
     url: `http://127.0.0.1:${port}`,
     origin: config.publicUrl,
     async close() {

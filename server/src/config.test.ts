@@ -7,6 +7,9 @@ const valid = {
   PORT: '3000',
   PUBLIC_URL: 'http://localhost:5173',
   DATABASE_URL: 'postgres://matcha:secret@localhost:5433/matcha',
+  SMTP_HOST: 'localhost',
+  SMTP_PORT: '1026',
+  MAIL_FROM: 'Matcha <no-reply@matcha.localhost>',
 };
 
 describe('parseConfig', () => {
@@ -19,8 +22,44 @@ describe('parseConfig', () => {
         publicUrl: 'http://localhost:5173',
         databaseUrl: 'postgres://matcha:secret@localhost:5433/matcha',
         databaseUrlTest: null,
-        rateLimits: { global: 600 },
+        rateLimits: { global: 600, registration: 5 },
+        smtp: { host: 'localhost', port: 1026, secure: false, user: null, pass: null },
+        mailFrom: 'Matcha <no-reply@matcha.localhost>',
       },
+    });
+  });
+
+  it('reads the SMTP settings and the registration rate limit', () => {
+    const result = parseConfig({
+      ...valid,
+      SMTP_SECURE: 'true',
+      SMTP_USER: 'mailer',
+      SMTP_PASS: 'secret',
+      RATE_LIMIT_REGISTRATION: '2',
+    });
+    assert.ok(result.ok);
+    assert.deepEqual(result.config.smtp, { host: 'localhost', port: 1026, secure: true, user: 'mailer', pass: 'secret' });
+    assert.equal(result.config.rateLimits.registration, 2);
+  });
+
+  it('treats empty SMTP credentials as absent', () => {
+    const result = parseConfig({ ...valid, SMTP_USER: '', SMTP_PASS: '' });
+    assert.ok(result.ok);
+    assert.equal(result.config.smtp.user, null);
+    assert.equal(result.config.smtp.pass, null);
+  });
+
+  it('rejects an SMTP_SECURE that is not true or false', () => {
+    assert.deepEqual(parseConfig({ ...valid, SMTP_SECURE: 'yes' }), {
+      ok: false,
+      errors: ['SMTP_SECURE must be true or false'],
+    });
+  });
+
+  it('rejects a registration rate limit that is not a positive whole number', () => {
+    assert.deepEqual(parseConfig({ ...valid, RATE_LIMIT_REGISTRATION: '0' }), {
+      ok: false,
+      errors: ['RATE_LIMIT_REGISTRATION must be a positive whole number'],
     });
   });
 
@@ -39,7 +78,7 @@ describe('parseConfig', () => {
   });
 
   it('ignores variables it does not read', () => {
-    assert.equal(parseConfig({ ...valid, SMTP_HOST: 'localhost', DATABASE_URL_TEST: '' }).ok, true);
+    assert.equal(parseConfig({ ...valid, TURN_SECRET: 'x', DATABASE_URL_TEST: '' }).ok, true);
   });
 
   it('normalises a trailing slash on PUBLIC_URL', () => {
@@ -63,7 +102,15 @@ describe('parseConfig', () => {
   it('reports every missing variable at once', () => {
     assert.deepEqual(parseConfig({ PORT: '  ' }), {
       ok: false,
-      errors: ['NODE_ENV is missing', 'PORT is missing', 'PUBLIC_URL is missing', 'DATABASE_URL is missing'],
+      errors: [
+        'NODE_ENV is missing',
+        'PORT is missing',
+        'PUBLIC_URL is missing',
+        'DATABASE_URL is missing',
+        'SMTP_HOST is missing',
+        'SMTP_PORT is missing',
+        'MAIL_FROM is missing',
+      ],
     });
   });
 
@@ -74,6 +121,9 @@ describe('parseConfig', () => {
         PORT: '70000',
         PUBLIC_URL: 'http://localhost:5173/app',
         DATABASE_URL: 'mysql://localhost/matcha',
+        SMTP_HOST: 'localhost',
+        SMTP_PORT: '0',
+        MAIL_FROM: 'Matcha',
       }),
       {
         ok: false,
@@ -82,6 +132,7 @@ describe('parseConfig', () => {
           'PORT must be a port number between 1 and 65535',
           'PUBLIC_URL must be an origin, with no path, query or fragment',
           'DATABASE_URL must be a URL starting with postgres:// or postgresql://',
+          'SMTP_PORT must be a port number between 1 and 65535',
         ],
       },
     );

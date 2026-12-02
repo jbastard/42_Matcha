@@ -1,16 +1,20 @@
 import compression from 'compression';
 import express, { type ErrorRequestHandler, type Request, type RequestHandler } from 'express';
 import helmet from 'helmet';
-import type { ApiError, HealthResponse } from '@matcha/shared/api/common.ts';
+import type { HealthResponse } from '@matcha/shared/api/common.ts';
+import { apiError } from './api.ts';
+import { createAuthRouter } from './auth-routes.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 import type { Logger } from './logger.ts';
+import type { Mailer } from './mailer.ts';
 import { createRateLimiter } from './rate-limit.ts';
 
 export type AppDeps = {
   config: Config;
   db: Db;
   logger: Logger;
+  mailer: Mailer;
   version: string;
   clientDir: string;
 };
@@ -78,10 +82,6 @@ const securityHeaders = helmet({
   xXssProtection: false,
 });
 
-function apiError(code: string, message: string): { error: ApiError } {
-  return { error: { code, message } };
-}
-
 function requestPath(req: Request): string {
   return req.originalUrl.split('?')[0];
 }
@@ -94,7 +94,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-export function createApp({ config, db, logger, version, clientDir }: AppDeps): express.Express {
+export function createApp({ config, db, logger, mailer, version, clientDir }: AppDeps): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -150,6 +150,7 @@ export function createApp({ config, db, logger, version, clientDir }: AppDeps): 
     next();
   });
   api.use(express.json({ limit: JSON_BODY_LIMIT }));
+  api.use('/auth', createAuthRouter({ config, db, logger, mailer, limitRate }));
   api.use((_req, res) => {
     res.status(404).json(apiError('not_found', 'This API route does not exist.'));
   });

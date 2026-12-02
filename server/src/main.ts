@@ -3,6 +3,7 @@ import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { createDb } from './db.ts';
 import { createLogger } from './logger.ts';
+import { createMailer } from './mailer.ts';
 import { readVersion } from './version.ts';
 
 const config = loadConfig();
@@ -12,6 +13,7 @@ const app = createApp({
   config,
   db,
   logger,
+  mailer: createMailer(config),
   version: readVersion(),
   clientDir: join(import.meta.dirname, '../../client/dist'),
 });

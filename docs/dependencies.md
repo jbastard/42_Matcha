@@ -22,6 +22,8 @@ Every npm dependency of the repository, with its justification against the libra
 | `helmet` | server | Sets the CSP, HSTS, `X-Content-Type-Options` and `Referrer-Policy` headers of `docs/specs/security.md` | response headers only; named as admissible by ADR 0001 |
 | `compression` | server | Gzip and Brotli response compression, since the Traefik edge has none (ADR 0009) | response encoding only; no validation, accounts or SQL |
 | `express-rate-limit` | server | In-memory request counting behind the `rate_limited` business code, with IP keys through `ipKeyGenerator` (`docs/specs/security.md`, Rate limits; ADR 0008) | counts requests; no validation, accounts or SQL |
+| `argon2` | server | Hashes passwords with argon2id, m=19 MiB, t=2, p=1 (`docs/specs/authentication.md`, R-SEC-01) | hashing only; no validation, account modelling or SQL |
+| `nodemailer` | server | Sends the plain-text emails over SMTP, Mailpit in development (`docs/research/transactional-email.md`, `docs/specs/security.md`, No HTML sinks); ships its own types, so no `@types/nodemailer` | mail transport only; no validation, account modelling or SQL |
 | `pg` | server | Raw PostgreSQL driver behind the homegrown `query`/`one`/`many`/`transaction` helper (R-GEN-05, ADR 0003) | sends hand-written SQL with `$n` parameters; builds no query; named as admissible by ADR 0001 |
 
 ## Development
@@ -31,7 +33,7 @@ Not shipped in the server image or the client bundle.
 | Package | Workspace | Purpose | Admissibility |
 |---|---|---|---|
 | `typescript` | client, server, shared | `tsc` typechecking only; Node strips types at runtime and Vite builds the client | type checker; no validation, accounts or SQL |
-| `@types/node` | server, client | Node API types for `tsc` (the client's token scripts and Vite config) | type declarations only |
+| `@types/node` | server, client, shared | Node API types for `tsc` (the client's token scripts and Vite config) | type declarations only |
 | `@types/leaflet`, `@types/leaflet.markercluster` | client | Types of Leaflet and its cluster plugin for `tsc` | type declarations only |
 | `@types/react`, `@types/react-dom` | client | React API types for `tsc` | type declarations only |
 | `@types/express`, `@types/compression`, `@types/pg` | server | Types of the server's runtime dependencies for `tsc` | type declarations only |
@@ -51,6 +53,8 @@ Not shipped in the server image or the client bundle.
 
 ## Version notes
 
+- `argon2` runs an install script that loads its prebuilt binary (`node-gyp-build`). npm 11 prints `npm warn install-scripts` for any dependency script it has not approved, so the root `package.json` lists `argon2@0.45.2` under `allowScripts` (`npm install-scripts approve argon2`); a version bump asks for a new approval.
+- The server-only list `server/src/common-passwords.txt` is built from `@zxcvbn-ts/language-en` and `@zxcvbn-ts/language-common` (MIT) with `server/scripts/build-common-passwords.ts`. The two packages are not dependencies: they were fetched once with `npm pack` and used as data. Sources and licences are in `server/src/common-passwords-notice.txt`.
 - `typescript` stays on 6.0: `typescript-eslint` 8 supports `<6.1.0`, so TypeScript 7 would fail peer resolution in `npm ci`.
 - `eslint-plugin-react-dom` rather than `eslint-plugin-react`: `eslint-plugin-react` 7.37 declares a peer range up to ESLint 9, so with ESLint 10 `npm ci` fails peer resolution, and every ESLint 9 release is deprecated (`npm warn deprecated`). `eslint-plugin-react-dom` (eslint-react project) declares any ESLint version and is built against ESLint 10.
 - `eslint-plugin-jsx-a11y-x` rather than `eslint-plugin-jsx-a11y` (named in `docs/specs/ui-stack.md`): `eslint-plugin-jsx-a11y` 6.10.2, the latest, declares a peer range up to ESLint 9, so `npm ci` fails peer resolution with ESLint 10, and npm `overrides` do not apply to peer ranges. `eslint-plugin-jsx-a11y-x` is the es-tooling fork with the same rules and presets, declaring ESLint `^9 || ^10`.

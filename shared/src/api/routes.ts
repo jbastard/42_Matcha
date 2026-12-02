@@ -28,7 +28,9 @@ import type { SessionResponse } from './session.ts';
 
 type Route = { query?: Record<string, string>; body?: unknown; response: unknown };
 
-export type ApiRoutes = {
+type RouteMap<Routes extends Record<string, Route>> = Routes;
+
+export type ApiRoutes = RouteMap<{
   'GET /api/session': { response: SessionResponse };
   'POST /api/auth/register': { body: RegisterBody; response: RegisterResponse };
   'POST /api/auth/verify': { body: VerifyBody; response: VerifyResponse };
@@ -43,4 +45,4 @@ export type ApiRoutes = {
   'PUT /api/me/email': { body: EmailChangeBody; response: EmailChangeResponse };
   'DELETE /api/me/email/pending': { response: Me };
   'DELETE /api/me': { body: DeleteAccountBody; response: DeleteAccountResponse };
-} satisfies Record<string, Route>;
+}>;
