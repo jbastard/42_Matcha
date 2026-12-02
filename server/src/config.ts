@@ -8,6 +8,7 @@ export type Config = {
   publicUrl: string;
   databaseUrl: string;
   databaseUrlTest: string | null;
+  rateLimits: { global: number };
 };
 
 export type ConfigResult =
@@ -68,17 +69,45 @@ export function parseConfig(env: Env): ConfigResult {
     return parsed.origin;
   }
 
+  function positiveInteger(name: string, fallback: number): number | null {
+    const value = env[name]?.trim();
+    if (!value) return fallback;
+    if (!/^\d+$/.test(value) || Number(value) < 1) {
+      errors.push(`${name} must be a positive whole number`);
+      return null;
+    }
+    return Number(value);
+  }
+
   const postgres = ['postgres:', 'postgresql:'];
   const parsedNodeEnv = nodeEnv();
   const parsedPort = port('PORT');
   const publicUrl = origin('PUBLIC_URL');
   const databaseUrl = url('DATABASE_URL', postgres);
   const databaseUrlTest = parsedNodeEnv === 'test' ? url('DATABASE_URL_TEST', postgres) : null;
+  const rateLimitGlobal = positiveInteger('RATE_LIMIT_GLOBAL', 600);
 
-  if (parsedNodeEnv === null || parsedPort === null || publicUrl === null || databaseUrl === null || errors.length > 0) {
+  if (
+    parsedNodeEnv === null ||
+    parsedPort === null ||
+    publicUrl === null ||
+    databaseUrl === null ||
+    rateLimitGlobal === null ||
+    errors.length > 0
+  ) {
     return { ok: false, errors };
   }
-  return { ok: true, config: { nodeEnv: parsedNodeEnv, port: parsedPort, publicUrl, databaseUrl, databaseUrlTest } };
+  return {
+    ok: true,
+    config: {
+      nodeEnv: parsedNodeEnv,
+      port: parsedPort,
+      publicUrl,
+      databaseUrl,
+      databaseUrlTest,
+      rateLimits: { global: rateLimitGlobal },
+    },
+  };
 }
 
 export function loadConfig(): Config {

@@ -19,8 +19,23 @@ describe('parseConfig', () => {
         publicUrl: 'http://localhost:5173',
         databaseUrl: 'postgres://matcha:secret@localhost:5433/matcha',
         databaseUrlTest: null,
+        rateLimits: { global: 600 },
       },
     });
+  });
+
+  it('reads the global rate limit from RATE_LIMIT_GLOBAL', () => {
+    const result = parseConfig({ ...valid, RATE_LIMIT_GLOBAL: '5' });
+    assert.equal(result.ok && result.config.rateLimits.global, 5);
+  });
+
+  it('rejects a rate limit that is not a positive whole number', () => {
+    for (const RATE_LIMIT_GLOBAL of ['0', '-1', '1.5', 'abc', '1e3']) {
+      assert.deepEqual(parseConfig({ ...valid, RATE_LIMIT_GLOBAL }), {
+        ok: false,
+        errors: ['RATE_LIMIT_GLOBAL must be a positive whole number'],
+      }, RATE_LIMIT_GLOBAL);
+    }
   });
 
   it('ignores variables it does not read', () => {

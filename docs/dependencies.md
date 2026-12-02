@@ -21,6 +21,7 @@ Every npm dependency of the repository, with its justification against the libra
 | `express` | server | HTTP router and built-in server, the micro-framework named by the subject (R-GEN-02, R-GEN-07, ADR 0001, ADR 0007) | routing and responses; no validation, accounts or SQL |
 | `helmet` | server | Sets the CSP, HSTS, `X-Content-Type-Options` and `Referrer-Policy` headers of `docs/specs/security.md` | response headers only; named as admissible by ADR 0001 |
 | `compression` | server | Gzip and Brotli response compression, since the Traefik edge has none (ADR 0009) | response encoding only; no validation, accounts or SQL |
+| `express-rate-limit` | server | In-memory request counting behind the `rate_limited` business code, with IP keys through `ipKeyGenerator` (`docs/specs/security.md`, Rate limits; ADR 0008) | counts requests; no validation, accounts or SQL |
 | `pg` | server | Raw PostgreSQL driver behind the homegrown `query`/`one`/`many`/`transaction` helper (R-GEN-05, ADR 0003) | sends hand-written SQL with `$n` parameters; builds no query; named as admissible by ADR 0001 |
 
 ## Development
