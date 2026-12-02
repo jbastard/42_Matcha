@@ -16,3 +16,7 @@ export function apiError(code: string, message: string, fields?: Record<string, 
 export function businessFailure(code: string, message: string, fields?: Record<string, string>): { ok: false; error: ApiError } {
   return { ok: false, ...apiError(code, message, fields) };
 }
+
+export function invalidRequest(fields: Record<string, string>): { error: ApiError } {
+  return apiError('invalid_request', 'Some fields are not valid.', fields);
+}

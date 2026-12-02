@@ -49,11 +49,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    try {
-      await api('POST /api/auth/logout');
-    } catch {
-      // The session is already gone server-side when logout is refused, so the visitor is logged out either way.
-    }
+    await api('POST /api/auth/logout').catch(() => undefined);
     setState({ status: 'ready', visitor: { state: 'logged-out' }, signedOut: true, accountDeleted: false });
   }, []);
 

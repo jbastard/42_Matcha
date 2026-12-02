@@ -238,11 +238,21 @@ describe('login, session and logout', () => {
       assert.ok(kept.user);
     });
 
-    it('answers 401 unauthenticated without a session', async () => {
+    it('answers 200 and clears the cookie when the session is already gone', async () => {
+      const user = await createUser(app.db);
+      const cookie = await logIn(app, user);
+      await postJson(app, '/api/auth/logout', undefined, asCookie(cookie));
+
+      const response = await postJson(app, '/api/auth/logout', undefined, asCookie(cookie));
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {});
+      assert.match(response.headers.getSetCookie().find((header) => header.startsWith('__Host-sid=')) ?? '', /^__Host-sid=;/);
+    });
+
+    it('answers 200 without any cookie', async () => {
       const response = await postJson(app, '/api/auth/logout');
-      assert.equal(response.status, 401);
-      const { error } = (await response.json()) as { error: { code: string } };
-      assert.equal(error.code, 'unauthenticated');
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {});
     });
   });
 

@@ -17,7 +17,9 @@ export function createMailer({ smtp, mailFrom, publicUrl }: Pick<Config, 'smtp' 
   });
 
   async function send(to: string, subject: string, text: string): Promise<void> {
-    await transport.sendMail({ from: mailFrom, to, subject, text });
+    await transport.sendMail({ from: mailFrom, to, subject, text }).catch((error: { code?: unknown; responseCode?: unknown }) => {
+      throw new Error(`Mail delivery failed (code: ${String(error.code)}, responseCode: ${String(error.responseCode)})`);
+    });
   }
 
   return {

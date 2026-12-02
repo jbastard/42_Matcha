@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
 import { normalise, validateLogin, validatePasswordReset, validatePasswordResetRequest, validateRegister, validateVerify } from '@matcha/shared/validation.ts';
-import { apiError, businessFailure, type ApiHandler } from './api.ts';
+import { businessFailure, invalidRequest, type ApiHandler } from './api.ts';
 import { now } from './clock.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
@@ -10,7 +10,7 @@ import type { Mailer } from './mailer.ts';
 import { consumeToken, deleteTokensOf, issueToken } from './one-time-tokens.ts';
 import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPassword } from './password.ts';
 import type { createRateLimiter } from './rate-limit.ts';
-import { clearSessionCookie, requireAuth, setSessionCookie } from './session-middleware.ts';
+import { clearSessionCookie, setSessionCookie } from './session-middleware.ts';
 import { sessionPayload } from './session-routes.ts';
 import { deleteSession, deleteSessionsOf, insertSession } from './sessions.ts';
 import { generateToken } from './tokens.ts';
@@ -64,7 +64,7 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
   const register: ApiHandler<'POST /api/auth/register'> = async (req, res) => {
     const parsed = validateRegister(req.body);
     if (!parsed.ok) {
-      res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      res.status(400).json(invalidRequest(parsed.fields));
       return;
     }
     const { email, username, firstName, lastName, password } = parsed.value;
@@ -118,7 +118,7 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
   const verify: ApiHandler<'POST /api/auth/verify'> = async (req, res) => {
     const parsed = validateVerify(req.body);
     if (!parsed.ok) {
-      res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      res.status(400).json(invalidRequest(parsed.fields));
       return;
     }
     const instant = now();
@@ -152,7 +152,7 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
   const login: ApiHandler<'POST /api/auth/login'> = async (req, res) => {
     const parsed = validateLogin(req.body);
     if (!parsed.ok) {
-      res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      res.status(400).json(invalidRequest(parsed.fields));
       return;
     }
     const credentials = await checkCredentials('POST /api/auth/login', req.ip, parsed.value.username, parsed.value.password);
@@ -173,7 +173,7 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
   const resend: ApiHandler<'POST /api/auth/verify/resend'> = async (req, res) => {
     const parsed = validateLogin(req.body);
     if (!parsed.ok) {
-      res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      res.status(400).json(invalidRequest(parsed.fields));
       return;
     }
     const credentials = await checkCredentials('POST /api/auth/verify/resend', req.ip, parsed.value.username, parsed.value.password);
@@ -209,7 +209,7 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
   const requestPasswordReset: ApiHandler<'POST /api/auth/password-reset/request'> = async (req, res) => {
     const parsed = validatePasswordResetRequest(req.body);
     if (!parsed.ok) {
-      res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      res.status(400).json(invalidRequest(parsed.fields));
       return;
     }
     const user = await findByEmail(db, parsed.value.email);
@@ -233,7 +233,7 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
     if (!parsed.ok) {
       const { password, ...protocolFields } = parsed.fields;
       if (Object.keys(protocolFields).length > 0 || typeof (req.body as { password?: unknown } | undefined)?.password !== 'string') {
-        res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+        res.status(400).json(invalidRequest(parsed.fields));
       } else {
         res.json(businessFailure('validation_failed', 'Some fields need your attention.', { password }));
       }
@@ -269,7 +269,7 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
   const confirmEmailChange: ApiHandler<'POST /api/auth/email-change/confirm'> = async (req, res) => {
     const parsed = validateVerify(req.body);
     if (!parsed.ok) {
-      res.status(400).json(apiError('invalid_request', 'Some fields are not valid.', parsed.fields));
+      res.status(400).json(invalidRequest(parsed.fields));
       return;
     }
     let changed: { previousEmail: string; firstName: string; newEmail: string } | null;
@@ -322,6 +322,6 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
   );
   router.post('/password-reset', resetPassword);
   router.post('/email-change/confirm', confirmEmailChange);
-  router.post('/logout', requireAuth, logout);
+  router.post('/logout', logout);
   return router;
 }

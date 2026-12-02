@@ -9,7 +9,7 @@ const EMAIL_LOCAL_MAX_LENGTH = 64;
 const EMAIL_FORBIDDEN = /[\s,;<>"'\p{Cc}]/u;
 const EMAIL_DOMAIN = /^[^.@]+(\.[^.@]+)+$/;
 const USERNAME = /^[a-z0-9_]{3,20}$/;
-const NAME = /^[\p{L}\p{M}' -]+$/u;
+const NAME = /^[\p{L}' -]+$/u;
 const NAME_MAX_LENGTH = 50;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 

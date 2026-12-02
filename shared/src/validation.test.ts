@@ -116,7 +116,7 @@ describe('validateRegister', () => {
     });
 
     it('rejects empty, over 50 characters, digits and symbols', () => {
-      for (const name of ['', '   ', 'a'.repeat(51), 'Al1ce', 'Alice!', 'Al<ice>', 'Al\u0000ice', 'Al‮ice', 'Alice_']) {
+      for (const name of ['', '   ', 'a'.repeat(51), 'Al1ce', 'Alice!', 'Al<ice>', 'Al\u0000ice', 'Al‮ice', 'Alice_', 'Ax\u0301']) {
         assert.deepEqual(rejectedFields({ firstName: name }), ['firstName'], JSON.stringify(name));
         assert.deepEqual(rejectedFields({ lastName: name }), ['lastName'], JSON.stringify(name));
       }

@@ -10,7 +10,7 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "lint": "eslint . --max-warnings 0",
-    "test": "node --test \"src/**/*.test.ts\""
+    "test": "node --import ./test/fail-on-warning.ts --test \"src/**/*.test.ts\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
