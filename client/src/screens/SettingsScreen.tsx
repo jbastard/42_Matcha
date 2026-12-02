@@ -11,6 +11,7 @@ import { PasswordStrength } from '../ui/PasswordStrength.tsx';
 import { ProfilePicture } from '../ui/ProfilePicture.tsx';
 import { TextField } from '../ui/TextField.tsx';
 import { type OAuthErrorCode, oauthErrorText, PROVIDER_NAMES } from '../ui/oauth.tsx';
+import { ProviderLogo } from '../ui/ProviderLogo.tsx';
 import type { BlockedUserData, FieldErrors, MeData, Provider } from '../ui/types.ts';
 import { PageTitle } from './parts.tsx';
 
@@ -253,7 +254,10 @@ function LinkedAccounts({ accounts, onLink, onUnlink, pending, error, justLinked
           return (
             <li key={provider} className="flex flex-wrap items-center gap-xs py-xs">
               <div className="flex min-w-none grow flex-col">
-                <p className="font-label">{PROVIDER_NAMES[provider]}</p>
+                <p className="flex items-center gap-2xs font-label">
+                  <ProviderLogo provider={provider} />
+                  {PROVIDER_NAMES[provider]}
+                </p>
                 <p className="text-small text-text-muted">{login ? `Linked as ${login}` : 'Not linked'}</p>
               </div>
               {login === null && (

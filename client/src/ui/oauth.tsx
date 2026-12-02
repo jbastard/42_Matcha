@@ -1,4 +1,5 @@
 import { Button } from './Button.tsx';
+import { ProviderLogo } from './ProviderLogo.tsx';
 import type { Provider } from './types.ts';
 
 export const PROVIDER_NAMES: Record<Provider, string> = { '42': '42', github: 'GitHub' };
@@ -37,6 +38,7 @@ export function ProviderButtons({ providers, onContinue, pending }: ProviderButt
       </p>
       {providers.map((provider) => (
         <Button key={provider} variant="secondary" loading={pending === provider} disabled={pending !== undefined && pending !== provider} onClick={() => onContinue(provider)}>
+          {pending !== provider && <ProviderLogo provider={provider} />}
           Continue with {PROVIDER_NAMES[provider]}
         </Button>
       ))}
