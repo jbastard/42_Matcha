@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApiError } from '@matcha/shared/api/common.ts';
-import type { Me, ProfilePatchBody } from '@matcha/shared/api/me.ts';
+import type { Me, ProfilePatchBody, TagsBody } from '@matcha/shared/api/me.ts';
+import { validateTagPrefix } from '@matcha/shared/validation.ts';
 import { api, ApiProtocolError, request } from './api.ts';
 import { useSession } from './session.tsx';
 
@@ -8,19 +9,21 @@ export const ME_KEY = ['me'];
 
 export type ProfileUpdate = { ok: true; me: Me } | { ok: false; error: ApiError; retryAfter: number };
 
+type ProfileWrite<Body> = (body: Body) => Promise<{ payload: Me | { ok: false; error: ApiError }; response: Response }>;
+
 export function useMe() {
   return useQuery({ queryKey: ME_KEY, queryFn: () => api('GET /api/me') });
 }
 
-export function useUpdateMe() {
+function useProfileMutation<Body>(write: ProfileWrite<Body>) {
   const queryClient = useQueryClient();
   const { state, refresh } = useSession();
   const wasComplete = state.status === 'ready' && state.visitor.state === 'complete';
 
   return useMutation({
-    mutationFn: async (body: ProfilePatchBody): Promise<ProfileUpdate> => {
+    mutationFn: async (body: Body): Promise<ProfileUpdate> => {
       try {
-        const { payload, response } = await request('PATCH /api/me', body);
+        const { payload, response } = await write(body);
         if ('ok' in payload) return { ok: false, error: payload.error, retryAfter: Number(response.headers.get('Retry-After')) };
         return { ok: true, me: payload };
       } catch (error) {
@@ -34,4 +37,27 @@ export function useUpdateMe() {
       if (update.me.profileComplete !== wasComplete) refresh();
     },
   });
+}
+
+export function useUpdateMe() {
+  return useProfileMutation((body: ProfilePatchBody) => request('PATCH /api/me', body));
+}
+
+export function useUpdateTags() {
+  return useProfileMutation((body: TagsBody) => request('PUT /api/me/tags', body));
+}
+
+export function useTagSuggestions(query: string): string[] {
+  const parsed = validateTagPrefix({ prefix: query });
+  const prefix = parsed.ok ? parsed.value.prefix : '';
+  const suggestions = useQuery({
+    queryKey: ['tags', prefix],
+    queryFn: async () => {
+      const found = await api('GET /api/tags', { prefix });
+      return Array.isArray(found) ? found : [];
+    },
+    enabled: parsed.ok,
+    placeholderData: (previous) => previous,
+  });
+  return parsed.ok ? (suggestions.data ?? []) : [];
 }

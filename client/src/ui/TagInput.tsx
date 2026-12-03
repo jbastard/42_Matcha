@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import { useId, useState, type KeyboardEvent } from 'react';
+import { normaliseTag } from '@matcha/shared/validation.ts';
 import { describedBy, FieldError, inputClasses } from './Field.tsx';
 import { TagChip } from './TagChip.tsx';
 
@@ -15,10 +16,6 @@ type TagInputProps = {
   error?: string;
   allowNew?: boolean;
 };
-
-export function normaliseTag(name: string): string {
-  return name.trim().toLowerCase().replace(/^#+/, '');
-}
 
 export function TagInput({
   label,

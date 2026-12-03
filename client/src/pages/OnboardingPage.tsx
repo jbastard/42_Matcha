@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { validateProfilePatch } from '@matcha/shared/validation.ts';
-import { useMe, useUpdateMe } from '../me.ts';
+import { validateProfilePatch, validateTags } from '@matcha/shared/validation.ts';
+import { useMe, useTagSuggestions, useUpdateMe, useUpdateTags, type ProfileUpdate } from '../me.ts';
 import { OnboardingScreen, type OnboardingStep } from '../screens/OnboardingScreen.tsx';
 import type { AboutValues } from '../screens/profileFields.tsx';
 import { ErrorState } from '../ui/ErrorState.tsx';
@@ -11,9 +11,19 @@ import { GENERIC_ERROR, waitText } from './errors.ts';
 export function OnboardingPage() {
   const me = useMe();
   const updateMe = useUpdateMe();
+  const updateTags = useUpdateTags();
   const [step, setStep] = useState<OnboardingStep>(1);
   const [aboutErrors, setAboutErrors] = useState<FieldErrors<keyof AboutValues>>({});
+  const [tagsError, setTagsError] = useState<string>();
+  const [tagQuery, setTagQuery] = useState('');
+  const tagSuggestions = useTagSuggestions(tagQuery);
   const [formError, setFormError] = useState<string>();
+
+  function showFailure(update: Extract<ProfileUpdate, { ok: false }>, showFields: (fields: Record<string, string>) => void) {
+    if (update.error.code === 'rate_limited') setFormError(waitText(update.retryAfter));
+    else if (update.error.fields) showFields(update.error.fields);
+    else setFormError(update.error.message);
+  }
 
   async function saveAbout(values: AboutValues) {
     const parsed = validateProfilePatch({ ...values, gender: values.gender ?? '' }, new Date());
@@ -29,9 +39,27 @@ export function OnboardingPage() {
         setStep(2);
         return;
       }
-      if (update.error.code === 'rate_limited') setFormError(waitText(update.retryAfter));
-      else if (update.error.fields) setAboutErrors(update.error.fields);
-      else setFormError(update.error.message);
+      showFailure(update, setAboutErrors);
+    } catch {
+      setFormError(GENERIC_ERROR);
+    }
+  }
+
+  async function saveTags(tags: string[]) {
+    const parsed = validateTags({ tags });
+    setFormError(undefined);
+    if (!parsed.ok) {
+      setTagsError(parsed.fields.tags);
+      return;
+    }
+    setTagsError(undefined);
+    try {
+      const update = await updateTags.mutateAsync(parsed.value);
+      if (update.ok) {
+        setStep(3);
+        return;
+      }
+      showFailure(update, (fields) => setTagsError(fields.tags));
     } catch {
       setFormError(GENERIC_ERROR);
     }
@@ -56,14 +84,15 @@ export function OnboardingPage() {
       me={me.data}
       onBack={goBack}
       onSaveAbout={(values) => void saveAbout(values)}
-      onSaveTags={() => {}}
+      onSaveTags={(tags) => void saveTags(tags)}
       onContinueFromPhotos={() => {}}
-      tagSuggestions={[]}
-      onTagQueryChange={() => {}}
+      tagSuggestions={tagSuggestions}
+      onTagQueryChange={setTagQuery}
       photos={{ onUpload: () => {}, onDelete: () => {}, onChooseProfilePicture: () => {} }}
       location={{ onUseDevice: () => {}, onSearch: () => {}, onPick: () => {} }}
-      saving={updateMe.isPending}
+      saving={updateMe.isPending || updateTags.isPending}
       aboutErrors={aboutErrors}
+      tagsError={tagsError}
       formError={formError}
     />
   );

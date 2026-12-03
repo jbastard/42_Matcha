@@ -1,6 +1,6 @@
 import type { LoginBody, PasswordResetBody, PasswordResetRequestBody, RegisterBody, VerifyBody } from './api/auth.ts';
 import type { Gender } from './api/common.ts';
-import type { DeleteAccountBody, EmailChangeBody, PasswordChangeBody, ProfilePatchBody } from './api/me.ts';
+import type { DeleteAccountBody, EmailChangeBody, PasswordChangeBody, ProfilePatchBody, TagsBody, TagSuggestionsQuery } from './api/me.ts';
 
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
@@ -19,6 +19,8 @@ const FORBIDDEN_IN_FREE_TEXT = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u;
 const BIRTH_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MIN_AGE = 18;
 const MAX_AGE = 120;
+const TAG = /^[a-z0-9-]{2,30}$/;
+export const MAX_TAGS = 10;
 
 type Rule = (value: string) => string | null;
 
@@ -26,6 +28,10 @@ export type Validation<T> = { ok: true; value: T } | { ok: false; fields: Record
 
 export function normalise(value: string): string {
   return value.trim().normalize('NFC');
+}
+
+export function normaliseTag(value: string): string {
+  return normalise(value).toLowerCase().replace(/^#+/, '');
 }
 
 function lowercase(value: string): string {
@@ -204,4 +210,22 @@ export function validateProfilePatch(input: unknown, today: Date): Validation<Pr
     else value[field] = outcome.value;
   }
   return Object.keys(fields).length === 0 ? { ok: true, value: value as ProfilePatchBody } : { ok: false, fields };
+}
+
+export function validateTags(input: unknown): Validation<TagsBody> {
+  const count = { ok: false as const, fields: { tags: `Choose 1 to ${MAX_TAGS} tags.` } };
+  const raw = typeof input === 'object' && input !== null ? (input as Record<string, unknown>).tags : undefined;
+  if (!Array.isArray(raw) || !raw.every((tag) => typeof tag === 'string')) return count;
+  const tags = [...new Set(raw.map(normaliseTag))];
+  if (tags.length < 1 || tags.length > MAX_TAGS) return count;
+  if (!tags.every((tag) => TAG.test(tag))) return { ok: false, fields: { tags: 'Use 2 to 30 lowercase letters, digits or hyphens per tag.' } };
+  return { ok: true, value: { tags } };
+}
+
+export function validateTagPrefix(input: unknown): Validation<TagSuggestionsQuery> {
+  return validateFields<TagSuggestionsQuery>(
+    input,
+    { prefix: (value) => (TAG.test(value) ? null : 'Type 2 to 30 lowercase letters, digits or hyphens.') },
+    { prefix: normaliseTag },
+  );
 }

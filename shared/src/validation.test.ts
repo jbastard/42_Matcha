@@ -1,6 +1,19 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalise, validateEmailChange, validateLogin, validateProfilePatch, validatePasswordChange, validatePasswordReset, validatePasswordResetRequest, validateRegister, validateVerify } from './validation.ts';
+import {
+  normalise,
+  normaliseTag,
+  validateEmailChange,
+  validateLogin,
+  validateProfilePatch,
+  validatePasswordChange,
+  validatePasswordReset,
+  validatePasswordResetRequest,
+  validateRegister,
+  validateTagPrefix,
+  validateTags,
+  validateVerify,
+} from './validation.ts';
 
 const valid = {
   email: 'Alice@Example.test',
@@ -356,5 +369,75 @@ describe('validateProfilePatch', () => {
         assert.deepEqual(rejected({ birthDate }), ['birthDate']);
       }
     });
+  });
+});
+
+describe('normaliseTag', () => {
+  it('trims, lowercases and drops leading #', () => {
+    assert.equal(normaliseTag('  #Vegan '), 'vegan');
+    assert.equal(normaliseTag('##Rock-Climbing'), 'rock-climbing');
+    assert.equal(normaliseTag('vegan'), 'vegan');
+  });
+
+  it('keeps a # that is not leading, for the charset to reject', () => {
+    assert.equal(normaliseTag('c#'), 'c#');
+  });
+});
+
+describe('validateTags', () => {
+  const names = (count: number) => Array.from({ length: count }, (_, index) => `tag-${index}`);
+
+  it('accepts 1 to 10 tags and returns them normalised', () => {
+    assert.deepEqual(validateTags({ tags: ['#Vegan', 'Rock-Climbing', 'k2'] }), {
+      ok: true,
+      value: { tags: ['vegan', 'rock-climbing', 'k2'] },
+    });
+    assert.equal(validateTags({ tags: names(10) }).ok, true);
+  });
+
+  it('merges names that normalise to the same tag', () => {
+    assert.deepEqual(validateTags({ tags: ['#Vegan', 'vegan', 'VEGAN'] }), { ok: true, value: { tags: ['vegan'] } });
+  });
+
+  it('rejects 0 or more than 10 tags', () => {
+    assert.deepEqual(validateTags({ tags: [] }), { ok: false, fields: { tags: 'Choose 1 to 10 tags.' } });
+    assert.deepEqual(validateTags({ tags: names(11) }), { ok: false, fields: { tags: 'Choose 1 to 10 tags.' } });
+  });
+
+  it('rejects a name outside the tag charset or length', () => {
+    for (const tag of ['a', 'x'.repeat(31), 'c++', 'two words', 'café', "o'neil", '%', '<img src=x>', '#']) {
+      const result = validateTags({ tags: ['vegan', tag] });
+      assert.ok(!result.ok, tag);
+      assert.deepEqual(Object.keys(result.fields), ['tags']);
+    }
+  });
+
+  it('accepts names of exactly 2 and 30 characters', () => {
+    assert.equal(validateTags({ tags: ['ab', 'x'.repeat(30)] }).ok, true);
+  });
+
+  it('rejects a body without a list of strings', () => {
+    for (const input of [undefined, null, [], {}, { tags: 'vegan' }, { tags: [1] }, { tags: [null] }]) {
+      assert.deepEqual(Object.keys((validateTags(input) as { fields: object }).fields), ['tags']);
+    }
+  });
+});
+
+describe('validateTagPrefix', () => {
+  it('accepts 2 to 30 characters of the tag charset, normalised', () => {
+    assert.deepEqual(validateTagPrefix({ prefix: 've' }), { ok: true, value: { prefix: 've' } });
+    assert.deepEqual(validateTagPrefix({ prefix: '#Ve' }), { ok: true, value: { prefix: 've' } });
+    assert.equal(validateTagPrefix({ prefix: 'x'.repeat(30) }).ok, true);
+  });
+
+  it('rejects a short prefix, LIKE wildcards and SQL payloads', () => {
+    for (const prefix of ['v', '', 'x'.repeat(31), '%', 've%', '_a', 'a_', '\\a', "a'", "' OR 1=1 --", 'a; DROP TABLE tags', "' UNION SELECT email FROM users --"]) {
+      assert.deepEqual(Object.keys((validateTagPrefix({ prefix }) as { fields: object }).fields), ['prefix'], prefix);
+    }
+  });
+
+  it('rejects a missing or repeated prefix', () => {
+    assert.equal(validateTagPrefix({}).ok, false);
+    assert.equal(validateTagPrefix({ prefix: ['ve', 'vi'] }).ok, false);
   });
 });

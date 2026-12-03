@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
 import type { Me } from '@matcha/shared/api/me.ts';
-import { validateDeleteAccount, validateEmailChange, validatePasswordChange, validateProfilePatch } from '@matcha/shared/validation.ts';
+import { validateDeleteAccount, validateEmailChange, validatePasswordChange, validateProfilePatch, validateTags } from '@matcha/shared/validation.ts';
 import { apiError, businessFailure, invalidRequest, type ApiHandler } from './api.ts';
 import type { Config } from './config.ts';
 import { now } from './clock.ts';
@@ -14,6 +14,7 @@ import { findProfile, recomputeCompleteness, updateProfile } from './profiles.ts
 import type { createRateLimiter } from './rate-limit.ts';
 import { clearSessionCookie, requireAuth, type RequestSession } from './session-middleware.ts';
 import { deleteSessionsOf } from './sessions.ts';
+import { replaceTags } from './tags.ts';
 import { generateToken } from './tokens.ts';
 import { deleteUser, findAccount, findByEmail, findPasswordContext, findPasswordHash, replacePassword, setPendingEmail } from './users.ts';
 
@@ -103,6 +104,29 @@ export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps
     }
     await db.transaction(async (tx) => {
       await updateProfile(tx, session.user.id, parsed.value);
+      await recomputeCompleteness(tx, session.user.id);
+    });
+    const me = await meOf(db, session.user.id);
+    if (me === null) {
+      unauthenticated(res);
+      return;
+    }
+    res.json(me);
+  };
+
+  const updateTags: ApiHandler<'PUT /api/me/tags'> = async (req, res) => {
+    const session = req.session;
+    if (!session) {
+      unauthenticated(res);
+      return;
+    }
+    const parsed = validateTags(req.body);
+    if (!parsed.ok) {
+      res.status(400).json(invalidRequest(parsed.fields));
+      return;
+    }
+    await db.transaction(async (tx) => {
+      await replaceTags(tx, session.user.id, parsed.value.tags);
       await recomputeCompleteness(tx, session.user.id);
     });
     const me = await meOf(db, session.user.id);
@@ -235,6 +259,7 @@ export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps
   router.delete('/', requireAuth, limitSensitiveAccount, deleteAccount);
   router.put('/email', requireAuth, limitEmailChange, changeEmail);
   router.delete('/email/pending', requireAuth, cancelPendingEmail);
+  router.put('/tags', requireAuth, limitProfileWrites, updateTags);
   router.put('/password', requireAuth, limitSensitiveAccount, changePassword);
   return router;
 }

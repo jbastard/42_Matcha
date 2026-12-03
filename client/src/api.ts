@@ -3,7 +3,11 @@ import type { ApiRoutes } from '@matcha/shared/api/routes.ts';
 
 type RouteKey = keyof ApiRoutes;
 
-type RouteArgs<Route extends RouteKey> = ApiRoutes[Route] extends { body: infer Body } ? [body: Body] : [];
+type RouteArgs<Route extends RouteKey> = ApiRoutes[Route] extends { body: infer Body }
+  ? [body: Body]
+  : ApiRoutes[Route] extends { query: infer Query extends Record<string, string> }
+    ? [query: Query]
+    : [];
 
 export class ApiProtocolError extends Error {
   readonly status: number;
@@ -21,8 +25,10 @@ export async function request<Route extends RouteKey>(
   ...args: RouteArgs<Route>
 ): Promise<{ payload: ApiRoutes[Route]['response']; response: Response }> {
   const [method, path] = route.split(' ');
-  const [body] = args;
-  const response = await fetch(path, {
+  const [input] = args;
+  const body = method === 'GET' ? undefined : input;
+  const query = method === 'GET' && input ? `?${new URLSearchParams(input as Record<string, string>)}` : '';
+  const response = await fetch(`${path}${query}`, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),

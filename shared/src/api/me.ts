@@ -32,6 +32,12 @@ export type ProfilePatchBody = Partial<{
 
 export type ProfilePatchResponse = Me | { ok: false; error: ApiError };
 
+export type TagsBody = { tags: string[] };
+export type TagsResponse = Me | { ok: false; error: ApiError };
+
+export type TagSuggestionsQuery = { prefix: string };
+export type TagSuggestionsResponse = string[] | { ok: false; error: ApiError };
+
 export type PasswordChangeBody = { currentPassword: string; newPassword: string };
 export type PasswordChangeResponse = Result;
 
