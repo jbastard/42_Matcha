@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  isUuid,
   normalise,
   normaliseTag,
   validateEmailChange,
@@ -439,5 +440,18 @@ describe('validateTagPrefix', () => {
   it('rejects a missing or repeated prefix', () => {
     assert.equal(validateTagPrefix({}).ok, false);
     assert.equal(validateTagPrefix({ prefix: ['ve', 'vi'] }).ok, false);
+  });
+});
+
+describe('isUuid', () => {
+  it('accepts a uuid in either case', () => {
+    assert.equal(isUuid('0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b'), true);
+    assert.equal(isUuid('0193A1B2-C3D4-7E5F-8A6B-7C8D9E0F1A2B'), true);
+  });
+
+  it('rejects anything else', () => {
+    for (const value of ['', 'nope', '0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2', '0193a1b2c3d47e5f8a6b7c8d9e0f1a2b', "0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2' OR '1'='1", '0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2g']) {
+      assert.equal(isUuid(value), false, value);
+    }
   });
 });

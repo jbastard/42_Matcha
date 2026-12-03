@@ -38,6 +38,8 @@ export type TagsResponse = Me | { ok: false; error: ApiError };
 export type TagSuggestionsQuery = { prefix: string };
 export type TagSuggestionsResponse = string[] | { ok: false; error: ApiError };
 
+export type PhotoUploadResponse = Result<{ me: Me }>;
+
 export type PasswordChangeBody = { currentPassword: string; newPassword: string };
 export type PasswordChangeResponse = Result;
 

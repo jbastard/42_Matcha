@@ -23,6 +23,7 @@ import type {
   Me,
   PasswordChangeBody,
   PasswordChangeResponse,
+  PhotoUploadResponse,
   ProfilePatchBody,
   ProfilePatchResponse,
   TagsBody,
@@ -50,6 +51,7 @@ export type ApiRoutes = RouteMap<{
   'PATCH /api/me': { body: ProfilePatchBody; response: ProfilePatchResponse };
   'PUT /api/me/tags': { body: TagsBody; response: TagsResponse };
   'GET /api/tags': { query: TagSuggestionsQuery; response: TagSuggestionsResponse };
+  'POST /api/me/photos': { body: FormData; response: PhotoUploadResponse };
   'PUT /api/me/password': { body: PasswordChangeBody; response: PasswordChangeResponse };
   'PUT /api/me/email': { body: EmailChangeBody; response: EmailChangeResponse };
   'DELETE /api/me/email/pending': { response: Me };

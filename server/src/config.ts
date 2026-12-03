@@ -1,3 +1,6 @@
+import { resolve } from 'node:path';
+
+const DEFAULT_UPLOADS_DIR = 'data/uploads';
 const NODE_ENVS = ['development', 'test', 'production'] as const;
 
 export type NodeEnv = (typeof NODE_ENVS)[number];
@@ -8,9 +11,10 @@ export type Config = {
   publicUrl: string;
   databaseUrl: string;
   databaseUrlTest: string | null;
-  rateLimits: { global: number; registration: number; login: number; loginIp: number; resend: number; resendIp: number; passwordReset: number; passwordResetIp: number; sensitiveAccount: number; emailChange: number; profileWrites: number; reads: number };
+  rateLimits: { global: number; registration: number; login: number; loginIp: number; resend: number; resendIp: number; passwordReset: number; passwordResetIp: number; sensitiveAccount: number; emailChange: number; profileWrites: number; reads: number; upload: number };
   smtp: { host: string; port: number; secure: boolean; user: string | null; pass: string | null };
   mailFrom: string;
+  uploadsDir: string;
 };
 
 export type ConfigResult =
@@ -113,6 +117,7 @@ export function parseConfig(env: Env): ConfigResult {
   const rateLimitEmailChange = positiveInteger('RATE_LIMIT_EMAIL_CHANGE', 3);
   const rateLimitProfileWrites = positiveInteger('RATE_LIMIT_PROFILE_WRITES', 60);
   const rateLimitReads = positiveInteger('RATE_LIMIT_READS', 120);
+  const rateLimitUpload = positiveInteger('RATE_LIMIT_UPLOAD', 20);
   const smtpHost = required('SMTP_HOST');
   const smtpPort = port('SMTP_PORT');
   const smtpSecure = boolean('SMTP_SECURE', false);
@@ -135,6 +140,7 @@ export function parseConfig(env: Env): ConfigResult {
     rateLimitEmailChange === null ||
     rateLimitProfileWrites === null ||
     rateLimitReads === null ||
+    rateLimitUpload === null ||
     smtpHost === null ||
     smtpPort === null ||
     smtpSecure === null ||
@@ -164,9 +170,11 @@ export function parseConfig(env: Env): ConfigResult {
         emailChange: rateLimitEmailChange,
         profileWrites: rateLimitProfileWrites,
         reads: rateLimitReads,
+        upload: rateLimitUpload,
       },
       smtp: { host: smtpHost, port: smtpPort, secure: smtpSecure, user: optional('SMTP_USER'), pass: optional('SMTP_PASS') },
       mailFrom,
+      uploadsDir: resolve(optional('UPLOADS_DIR') ?? DEFAULT_UPLOADS_DIR),
     },
   };
 }

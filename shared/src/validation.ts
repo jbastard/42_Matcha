@@ -20,11 +20,16 @@ const BIRTH_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MIN_AGE = 18;
 const MAX_AGE = 120;
 const TAG = /^[a-z0-9-]{2,30}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_TAGS = 10;
 
 type Rule = (value: string) => string | null;
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; fields: Record<string, string> };
+
+export function isUuid(value: string): boolean {
+  return UUID.test(value);
+}
 
 export function normalise(value: string): string {
   return value.trim().normalize('NFC');

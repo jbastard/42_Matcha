@@ -18,6 +18,7 @@ export function useMe() {
 function useProfileMutation<Body>(write: ProfileWrite<Body>) {
   const queryClient = useQueryClient();
   const { state, refresh } = useSession();
+  const user = state.status === 'ready' && state.visitor.state !== 'logged-out' ? state.visitor.user : null;
   const wasComplete = state.status === 'ready' && state.visitor.state === 'complete';
 
   return useMutation({
@@ -34,7 +35,8 @@ function useProfileMutation<Body>(write: ProfileWrite<Body>) {
     onSuccess: (update) => {
       if (!update.ok) return;
       queryClient.setQueryData(ME_KEY, update.me);
-      if (update.me.profileComplete !== wasComplete) refresh();
+      const profilePictureUrl = update.me.profile.photos.find((photo) => photo.isProfilePicture)?.url ?? null;
+      if (update.me.profileComplete !== wasComplete || profilePictureUrl !== user?.profilePictureUrl) refresh();
     },
   });
 }
@@ -45,6 +47,15 @@ export function useUpdateMe() {
 
 export function useUpdateTags() {
   return useProfileMutation((body: TagsBody) => request('PUT /api/me/tags', body));
+}
+
+export function useUploadPhoto() {
+  return useProfileMutation(async (photo: File) => {
+    const form = new FormData();
+    form.append('photo', photo);
+    const { payload, response } = await request('POST /api/me/photos', form);
+    return { payload: payload.ok ? payload.me : payload, response };
+  });
 }
 
 export function useTagSuggestions(query: string): string[] {

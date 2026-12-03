@@ -1,5 +1,6 @@
-import { Router, type Request, type Response } from 'express';
+import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
+import multer from 'multer';
 import type { Me } from '@matcha/shared/api/me.ts';
 import { validateDeleteAccount, validateEmailChange, validatePasswordChange, validateProfilePatch, validateTags } from '@matcha/shared/validation.ts';
 import { apiError, businessFailure, invalidRequest, type ApiHandler } from './api.ts';
@@ -10,6 +11,8 @@ import type { Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
 import { deleteTokensOf, issueToken } from './one-time-tokens.ts';
 import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPassword } from './password.ts';
+import { reencodePhoto, type PhotoStorage } from './photo-storage.ts';
+import { insertPhoto } from './photos.ts';
 import { findProfile, recomputeCompleteness, updateProfile } from './profiles.ts';
 import type { createRateLimiter } from './rate-limit.ts';
 import { clearSessionCookie, requireAuth, type RequestSession } from './session-middleware.ts';
@@ -22,12 +25,28 @@ const SENSITIVE_ACCOUNT_WINDOW_MS = 15 * 60_000;
 const PROFILE_WRITES_WINDOW_MS = 10 * 60_000;
 const HOUR_MS = 3_600_000;
 const EMAIL_CHANGE_TOKEN_TTL_MS = 24 * HOUR_MS;
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+
+const parsePhoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 0 } }).single('photo');
+
+const receivePhoto: RequestHandler = (req, res, next) => {
+  parsePhoto(req, res, (error: unknown) => {
+    if (error === undefined) {
+      next();
+    } else if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json(apiError('payload_too_large', 'The photo is over 10 MB.'));
+    } else {
+      res.status(400).json(invalidRequest({ photo: 'Send one photo in the photo field.' }));
+    }
+  });
+};
 
 type MeDeps = {
   config: Config;
   db: Db;
   logger: Logger;
   mailer: Mailer;
+  photos: PhotoStorage;
   limitRate: ReturnType<typeof createRateLimiter>;
 };
 
@@ -43,7 +62,7 @@ function unauthenticated(res: Response): void {
   res.status(401).json(apiError('unauthenticated', 'You need to log in.'));
 }
 
-export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps): Router {
+export function createMeRouter({ config, db, logger, mailer, photos, limitRate }: MeDeps): Router {
   const router = Router();
 
   const limitSensitiveAccount = limitRate({
@@ -62,6 +81,12 @@ export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps
     limit: config.rateLimits.profileWrites,
     windowMs: PROFILE_WRITES_WINDOW_MS,
     key: (req) => (req.session ? `profile-writes|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
+  });
+
+  const limitUpload = limitRate({
+    limit: config.rateLimits.upload,
+    windowMs: HOUR_MS,
+    key: (req) => (req.session ? `upload|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
   });
 
   async function checkCurrentPassword(
@@ -135,6 +160,41 @@ export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps
       return;
     }
     res.json(me);
+  };
+
+  const uploadPhoto: ApiHandler<'POST /api/me/photos'> = async (req, res) => {
+    const session = req.session;
+    if (!session) {
+      unauthenticated(res);
+      return;
+    }
+    if (!req.file) {
+      res.status(400).json(invalidRequest({ photo: 'Send one photo in the photo field.' }));
+      return;
+    }
+    const photo = await reencodePhoto(req.file.buffer);
+    if (photo === null) {
+      res.json(businessFailure('invalid_image', 'This file is not a JPEG, PNG or WebP photo we can read.'));
+      return;
+    }
+    let storedId: string | null = null;
+    try {
+      await db.transaction(async (tx) => {
+        const id = await insertPhoto(tx, session.user.id);
+        await recomputeCompleteness(tx, session.user.id);
+        await photos.write(id, photo);
+        storedId = id;
+      });
+    } catch (error) {
+      if (storedId !== null) await photos.remove(storedId);
+      throw error;
+    }
+    const me = await meOf(db, session.user.id);
+    if (me === null) {
+      unauthenticated(res);
+      return;
+    }
+    res.json({ ok: true, me });
   };
 
   const changePassword: ApiHandler<'PUT /api/me/password'> = async (req, res) => {
@@ -260,6 +320,7 @@ export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps
   router.put('/email', requireAuth, limitEmailChange, changeEmail);
   router.delete('/email/pending', requireAuth, cancelPendingEmail);
   router.put('/tags', requireAuth, limitProfileWrites, updateTags);
+  router.post('/photos', requireAuth, limitUpload, receivePhoto, uploadPhoto);
   router.put('/password', requireAuth, limitSensitiveAccount, changePassword);
   return router;
 }

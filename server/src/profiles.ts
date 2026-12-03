@@ -1,6 +1,7 @@
 import type { Gender, Photo } from '@matcha/shared/api/common.ts';
 import type { Me, ProfilePatchBody } from '@matcha/shared/api/me.ts';
 import type { Queries } from './db.ts';
+import { photoUrl } from './photos.ts';
 
 type ProfileColumn = 'gender' | 'biography' | 'birth_date';
 type UserColumn = 'first_name' | 'last_name';
@@ -93,7 +94,7 @@ export async function findProfile(tx: Queries, userId: string): Promise<Profile 
     biography: row.biography,
     birthDate: row.birth_date,
     tags: tags.map(({ name }) => name),
-    photos: photos.map((photo): Photo => ({ id: photo.id, url: `/api/photos/${photo.id}`, isProfilePicture: photo.is_profile_picture })),
+    photos: photos.map((photo): Photo => ({ id: photo.id, url: photoUrl(photo.id), isProfilePicture: photo.is_profile_picture })),
     location:
       row.location_label !== null && row.location_source !== null && row.location_updated_at !== null
         ? { label: row.location_label, source: row.location_source, updatedAt: row.location_updated_at.toISOString() }

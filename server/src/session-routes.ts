@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import type { SessionResponse, SessionUser as SessionPayload } from '@matcha/shared/api/session.ts';
 import type { ApiHandler } from './api.ts';
+import { photoUrl } from './photos.ts';
 import type { SessionUser } from './sessions.ts';
 
 export function sessionPayload(version: string, user: SessionUser): SessionPayload {
   return {
     version,
-    user: { id: user.id, username: user.username, profilePictureUrl: null },
+    user: { id: user.id, username: user.username, profilePictureUrl: user.profilePictureId === null ? null : photoUrl(user.profilePictureId) },
     profileComplete: user.profileComplete,
     counts: { unreadConversations: 0, unreadNotifications: 0 },
   };

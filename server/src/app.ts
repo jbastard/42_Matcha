@@ -9,6 +9,8 @@ import type { Db } from './db.ts';
 import type { Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
 import { createMeRouter } from './me-routes.ts';
+import { createPhotoStorage } from './photo-storage.ts';
+import { createPhotosRouter } from './photos-routes.ts';
 import { createRateLimiter } from './rate-limit.ts';
 import { loadSession } from './session-middleware.ts';
 import { createSessionRouter } from './session-routes.ts';
@@ -28,6 +30,7 @@ const HEALTH_TIMEOUT_MS = 1000;
 const GLOBAL_RATE_WINDOW_MS = 60_000;
 const JSON_BODY_LIMIT = '16kb';
 const SAFE_METHODS = ['GET', 'HEAD'];
+const UPLOAD_PATH = '/me/photos';
 
 const BODY_ERRORS: Record<string, { status: number; code: string; message: string }> = {
   'entity.too.large': { status: 413, code: 'payload_too_large', message: 'The request body is too large.' },
@@ -148,18 +151,21 @@ export function createApp({ config, db, logger, mailer, version, clientDir, test
   });
   api.use((req, res, next) => {
     const hasBody = Number(req.get('Content-Length') ?? 0) > 0 || req.get('Transfer-Encoding') !== undefined;
-    if (hasBody && !req.is('application/json')) {
-      res.status(415).json(apiError('unsupported_media_type', 'The request body must be application/json.'));
+    const expected = req.method === 'POST' && req.path.replace(/\/$/, '') === UPLOAD_PATH ? 'multipart/form-data' : 'application/json';
+    if (hasBody && !req.is(expected)) {
+      res.status(415).json(apiError('unsupported_media_type', `The request body must be ${expected}.`));
       return;
     }
     next();
   });
   api.use(express.json({ limit: JSON_BODY_LIMIT }));
   api.use(loadSession(db));
+  const photos = createPhotoStorage(config.uploadsDir);
   api.use('/session', createSessionRouter({ version }));
   api.use('/auth', createAuthRouter({ config, db, logger, mailer, version, limitRate }));
-  api.use('/me', createMeRouter({ config, db, logger, mailer, limitRate }));
+  api.use('/me', createMeRouter({ config, db, logger, mailer, photos, limitRate }));
   api.use('/tags', createTagsRouter({ config, db, limitRate }));
+  api.use('/photos', createPhotosRouter({ db, storage: photos }));
   if (testRoutes) api.use('/_test', testRoutes);
   api.use((_req, res) => {
     res.status(404).json(apiError('not_found', 'This API route does not exist.'));

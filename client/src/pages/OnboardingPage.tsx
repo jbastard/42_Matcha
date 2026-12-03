@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { validateProfilePatch, validateTags } from '@matcha/shared/validation.ts';
-import { useMe, useTagSuggestions, useUpdateMe, useUpdateTags, type ProfileUpdate } from '../me.ts';
+import { ApiProtocolError } from '../api.ts';
+import { useMe, useTagSuggestions, useUpdateMe, useUpdateTags, useUploadPhoto, type ProfileUpdate } from '../me.ts';
 import { OnboardingScreen, type OnboardingStep } from '../screens/OnboardingScreen.tsx';
 import type { AboutValues } from '../screens/profileFields.tsx';
 import { ErrorState } from '../ui/ErrorState.tsx';
@@ -8,10 +9,15 @@ import { Loading, TextSkeleton } from '../ui/Skeleton.tsx';
 import type { FieldErrors } from '../ui/types.ts';
 import { GENERIC_ERROR, waitText } from './errors.ts';
 
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const PHOTO_TOO_LARGE = 'Choose a photo of 10 MB or less.';
+
 export function OnboardingPage() {
   const me = useMe();
   const updateMe = useUpdateMe();
   const updateTags = useUpdateTags();
+  const uploadPhoto = useUploadPhoto();
+  const [photoError, setPhotoError] = useState<string>();
   const [step, setStep] = useState<OnboardingStep>(1);
   const [aboutErrors, setAboutErrors] = useState<FieldErrors<keyof AboutValues>>({});
   const [tagsError, setTagsError] = useState<string>();
@@ -65,6 +71,21 @@ export function OnboardingPage() {
     }
   }
 
+  async function upload(photo: File) {
+    setPhotoError(undefined);
+    if (photo.size > MAX_PHOTO_BYTES) {
+      setPhotoError(PHOTO_TOO_LARGE);
+      return;
+    }
+    try {
+      const update = await uploadPhoto.mutateAsync(photo);
+      if (update.ok) return;
+      setPhotoError(update.error.code === 'rate_limited' ? waitText(update.retryAfter) : update.error.message);
+    } catch (error) {
+      setPhotoError(error instanceof ApiProtocolError && error.status === 413 ? PHOTO_TOO_LARGE : GENERIC_ERROR);
+    }
+  }
+
   function goBack() {
     setFormError(undefined);
     setStep((current) => (current > 1 ? ((current - 1) as OnboardingStep) : current));
@@ -85,10 +106,16 @@ export function OnboardingPage() {
       onBack={goBack}
       onSaveAbout={(values) => void saveAbout(values)}
       onSaveTags={(tags) => void saveTags(tags)}
-      onContinueFromPhotos={() => {}}
+      onContinueFromPhotos={() => setStep(4)}
       tagSuggestions={tagSuggestions}
       onTagQueryChange={setTagQuery}
-      photos={{ onUpload: () => {}, onDelete: () => {}, onChooseProfilePicture: () => {} }}
+      photos={{
+        onUpload: (photo) => void upload(photo),
+        onDelete: () => {},
+        onChooseProfilePicture: () => {},
+        uploading: uploadPhoto.isPending,
+        error: photoError,
+      }}
       location={{ onUseDevice: () => {}, onSearch: () => {}, onPick: () => {} }}
       saving={updateMe.isPending || updateTags.isPending}
       aboutErrors={aboutErrors}

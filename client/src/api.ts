@@ -28,10 +28,11 @@ export async function request<Route extends RouteKey>(
   const [input] = args;
   const body = method === 'GET' ? undefined : input;
   const query = method === 'GET' && input ? `?${new URLSearchParams(input as Record<string, string>)}` : '';
+  const json = body !== undefined && !(body instanceof FormData);
   const response = await fetch(`${path}${query}`, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: json ? { 'Content-Type': 'application/json' } : undefined,
+    body: json ? JSON.stringify(body) : (body as FormData | undefined),
   });
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {

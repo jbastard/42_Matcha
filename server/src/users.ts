@@ -47,16 +47,40 @@ export async function markVerified(tx: Queries, userId: string, at: Date): Promi
   await tx.query('UPDATE users SET verified_at = $2 WHERE id = $1 AND verified_at IS NULL', [userId, at]);
 }
 
-export type Credentials = { id: string; username: string; passwordHash: string | null; verifiedAt: Date | null; profileComplete: boolean };
+export type Credentials = {
+  id: string;
+  username: string;
+  passwordHash: string | null;
+  verifiedAt: Date | null;
+  profileComplete: boolean;
+  profilePictureId: string | null;
+};
 
 export async function findCredentials(tx: Queries, username: string): Promise<Credentials | null> {
-  const row = await tx.one<{ id: string; username: string; password_hash: string | null; verified_at: Date | null; is_complete: boolean }>(
-    `SELECT id, username, password_hash, verified_at, is_complete
+  const row = await tx.one<{
+    id: string;
+    username: string;
+    password_hash: string | null;
+    verified_at: Date | null;
+    is_complete: boolean;
+    profile_picture_id: string | null;
+  }>(
+    `SELECT id, username, password_hash, verified_at, is_complete,
+            (SELECT photos.id FROM photos WHERE photos.user_id = users.id AND photos.is_profile_picture) AS profile_picture_id
      FROM users JOIN profiles ON profiles.user_id = users.id
      WHERE username = $1`,
     [username],
   );
-  return row && { id: row.id, username: row.username, passwordHash: row.password_hash, verifiedAt: row.verified_at, profileComplete: row.is_complete };
+  return (
+    row && {
+      id: row.id,
+      username: row.username,
+      passwordHash: row.password_hash,
+      verifiedAt: row.verified_at,
+      profileComplete: row.is_complete,
+      profilePictureId: row.profile_picture_id,
+    }
+  );
 }
 
 export async function findEmail(tx: Queries, userId: string): Promise<{ email: string; firstName: string } | null> {
