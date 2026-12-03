@@ -39,6 +39,26 @@ describe('accounts', () => {
   }
 
   describe('POST /api/auth/register', () => {
+    it('creates the empty profile with the user', async () => {
+      const { body, response } = await register();
+      assert.equal(response.status, 200);
+      const profile = await app.db.one(
+        `SELECT gender, seeks_men, seeks_women, biography, birth_date, location, popularity_score, is_complete
+         FROM profiles JOIN users ON users.id = profiles.user_id WHERE username = $1`,
+        [body.username],
+      );
+      assert.deepEqual(profile, {
+        gender: null,
+        seeks_men: true,
+        seeks_women: true,
+        biography: null,
+        birth_date: null,
+        location: null,
+        popularity_score: 0,
+        is_complete: false,
+      });
+    });
+
     it('creates an unverified user, emails one plain-text verification link and opens no session', async () => {
       const { body, response } = await register({ email: `Mixed.Case.${uniqueEmail()}` });
       assert.equal(response.status, 200);

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SessionResponse } from '@matcha/shared/api/session.ts';
 import { api } from './api.ts';
@@ -29,6 +30,7 @@ function visitorOf(session: SessionResponse): Visitor {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     let current = true;
@@ -44,18 +46,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [attempt]);
 
-  const signIn = useCallback((session: SessionResponse) => {
-    setState({ status: 'ready', visitor: visitorOf(session), signedOut: false, accountDeleted: false });
-  }, []);
+  const signIn = useCallback(
+    (session: SessionResponse) => {
+      queryClient.clear();
+      setState({ status: 'ready', visitor: visitorOf(session), signedOut: false, accountDeleted: false });
+    },
+    [queryClient],
+  );
 
   const signOut = useCallback(async () => {
     await api('POST /api/auth/logout').catch(() => undefined);
+    queryClient.clear();
     setState({ status: 'ready', visitor: { state: 'logged-out' }, signedOut: true, accountDeleted: false });
-  }, []);
+  }, [queryClient]);
 
   const dropDeletedAccount = useCallback(() => {
+    queryClient.clear();
     setState({ status: 'ready', visitor: { state: 'logged-out' }, signedOut: true, accountDeleted: true });
-  }, []);
+  }, [queryClient]);
 
   const reload = useCallback(() => {
     setState({ status: 'loading' });

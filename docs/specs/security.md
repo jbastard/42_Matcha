@@ -75,7 +75,7 @@ Limits already set elsewhere: authentication routes (`docs/specs/authentication.
 | Bucket | Routes | Limit |
 |---|---|---|
 | Upload | `POST /api/me/photos` | 20 per hour |
-| Profile writes | `PATCH /api/me`, `PUT /api/me/tags`, photo deletion and order | 60 per 10 min |
+| Profile writes | `PATCH /api/me`, `PUT /api/me/tags`, photo deletion and order, `PUT /api/me/profile-picture` | 60 per 10 min |
 | Relations | crush, uncrush, block, fake report | 60 per 10 min |
 | Visits | `POST /api/profiles/:id/visits` | 300 per hour |
 | Reads | suggestions, search, map points, `GET /api/tags` | 120 per min |

@@ -10,6 +10,10 @@ export type RateLimitOptions = {
   key?: (req: Request) => string;
 };
 
+export function perUser(bucket: string): (req: Request) => string {
+  return (req) => (req.session ? `${bucket}|${req.session.user.id}` : ipKeyGenerator(req.ip ?? ''));
+}
+
 export function createRateLimiter(logger: Logger): (options: RateLimitOptions) => RequestHandler {
   return ({ limit, windowMs, key = (req) => ipKeyGenerator(req.ip ?? '') }) =>
     rateLimit({

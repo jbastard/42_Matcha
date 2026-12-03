@@ -8,7 +8,7 @@ A user's location is a `geography(Point,4326)` column with a GiST index. Proximi
 
 ## Queries and migrations
 
-SQL is written by hand in repository modules, one per domain, through a homegrown helper limited to `query`, `one`, `many` and `transaction` (R-GEN-05). Values only ever travel as `$n` parameters; the only dynamic SQL fragments, sort column and direction, come from an allowlist (R-SEC-04). Row types are written by hand in each repository, which maps snake_case columns to camelCase fields.
+SQL is written by hand in repository modules, one per domain, through a homegrown helper limited to `query`, `one`, `many` and `transaction` (R-GEN-05). Values only ever travel as `$n` parameters; dynamic SQL fragments come only from constant allowlists: sort column and direction, and the `PATCH /api/me` `SET` clause from a fixed field-to-column map (R-SEC-04, `docs/specs/security.md` SQL construction). Row types are written by hand in each repository, which maps snake_case columns to camelCase fields.
 
 Migrations are numbered raw SQL files `NNNN_name.sql`, forward only, each applied in its own transaction and recorded in a `schema_migrations` table by a homegrown runner. The runner is an npm script and also runs when the server container starts.
 

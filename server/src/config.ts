@@ -1,3 +1,9 @@
+import { resolve } from 'node:path';
+
+const DEFAULT_UPLOADS_DIR = 'data/uploads';
+const DEFAULT_NOMINATIM_URL = 'https://nominatim.openstreetmap.org';
+const NOMINATIM_INTERVAL_MS = 1000;
+const NOMINATIM_TIMEOUT_MS = 5000;
 const NODE_ENVS = ['development', 'test', 'production'] as const;
 
 export type NodeEnv = (typeof NODE_ENVS)[number];
@@ -8,9 +14,11 @@ export type Config = {
   publicUrl: string;
   databaseUrl: string;
   databaseUrlTest: string | null;
-  rateLimits: { global: number; registration: number; login: number; loginIp: number; resend: number; resendIp: number; passwordReset: number; passwordResetIp: number; sensitiveAccount: number; emailChange: number };
+  rateLimits: { global: number; registration: number; login: number; loginIp: number; resend: number; resendIp: number; passwordReset: number; passwordResetIp: number; sensitiveAccount: number; emailChange: number; profileWrites: number; reads: number; upload: number; geocoding: number };
   smtp: { host: string; port: number; secure: boolean; user: string | null; pass: string | null };
   mailFrom: string;
+  uploadsDir: string;
+  nominatim: { url: string; email: string | null; intervalMs: number; timeoutMs: number };
 };
 
 export type ConfigResult =
@@ -95,6 +103,10 @@ export function parseConfig(env: Env): ConfigResult {
     return env[name]?.trim() || null;
   }
 
+  function optionalUrl(name: string, fallback: string): string | null {
+    return env[name]?.trim() ? url(name, ['http:', 'https:']) : fallback;
+  }
+
   const postgres = ['postgres:', 'postgresql:'];
   const parsedNodeEnv = nodeEnv();
   const parsedPort = port('PORT');
@@ -111,6 +123,11 @@ export function parseConfig(env: Env): ConfigResult {
   const rateLimitPasswordResetIp = positiveInteger('RATE_LIMIT_PASSWORD_RESET_IP', 10);
   const rateLimitSensitiveAccount = positiveInteger('RATE_LIMIT_SENSITIVE_ACCOUNT', 5);
   const rateLimitEmailChange = positiveInteger('RATE_LIMIT_EMAIL_CHANGE', 3);
+  const rateLimitProfileWrites = positiveInteger('RATE_LIMIT_PROFILE_WRITES', 60);
+  const rateLimitReads = positiveInteger('RATE_LIMIT_READS', 120);
+  const rateLimitUpload = positiveInteger('RATE_LIMIT_UPLOAD', 20);
+  const rateLimitGeocoding = positiveInteger('RATE_LIMIT_GEOCODING', 10);
+  const nominatimUrl = optionalUrl('NOMINATIM_URL', DEFAULT_NOMINATIM_URL);
   const smtpHost = required('SMTP_HOST');
   const smtpPort = port('SMTP_PORT');
   const smtpSecure = boolean('SMTP_SECURE', false);
@@ -131,6 +148,11 @@ export function parseConfig(env: Env): ConfigResult {
     rateLimitPasswordResetIp === null ||
     rateLimitSensitiveAccount === null ||
     rateLimitEmailChange === null ||
+    rateLimitProfileWrites === null ||
+    rateLimitReads === null ||
+    rateLimitUpload === null ||
+    rateLimitGeocoding === null ||
+    nominatimUrl === null ||
     smtpHost === null ||
     smtpPort === null ||
     smtpSecure === null ||
@@ -158,9 +180,15 @@ export function parseConfig(env: Env): ConfigResult {
         passwordResetIp: rateLimitPasswordResetIp,
         sensitiveAccount: rateLimitSensitiveAccount,
         emailChange: rateLimitEmailChange,
+        profileWrites: rateLimitProfileWrites,
+        reads: rateLimitReads,
+        upload: rateLimitUpload,
+        geocoding: rateLimitGeocoding,
       },
       smtp: { host: smtpHost, port: smtpPort, secure: smtpSecure, user: optional('SMTP_USER'), pass: optional('SMTP_PASS') },
       mailFrom,
+      uploadsDir: resolve(optional('UPLOADS_DIR') ?? DEFAULT_UPLOADS_DIR),
+      nominatim: { url: nominatimUrl, email: optional('NOMINATIM_EMAIL'), intervalMs: NOMINATIM_INTERVAL_MS, timeoutMs: NOMINATIM_TIMEOUT_MS },
     },
   };
 }

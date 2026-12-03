@@ -6,7 +6,7 @@ const DAY_MS = 86_400_000;
 export const SESSION_IDLE_MS = 7 * DAY_MS;
 export const SESSION_ABSOLUTE_MS = 30 * DAY_MS;
 
-export type SessionUser = { id: string; username: string };
+export type SessionUser = { id: string; username: string; profileComplete: boolean; profilePictureId: string | null };
 
 export async function insertSession(
   tx: Queries,
@@ -22,11 +22,12 @@ export async function insertSession(
 
 export async function useSession(tx: Queries, { token, now }: { token: string; now: Date }): Promise<SessionUser | null> {
   const idleSince = new Date(now.getTime() - SESSION_IDLE_MS);
-  const row = await tx.one<{ id: string; username: string }>(
+  const row = await tx.one<{ id: string; username: string; is_complete: boolean; profile_picture_id: string | null }>(
     `UPDATE sessions SET last_used_at = $2
-     FROM users
+     FROM users JOIN profiles ON profiles.user_id = users.id
      WHERE sessions.token_hash = $1 AND users.id = sessions.user_id AND sessions.expires_at > $2 AND sessions.last_used_at > $3
-     RETURNING users.id, users.username`,
+     RETURNING users.id, users.username, profiles.is_complete,
+       (SELECT photos.id FROM photos WHERE photos.user_id = users.id AND photos.is_profile_picture) AS profile_picture_id`,
     [hashToken(token), now, idleSince],
   );
   if (row === null) {
@@ -36,7 +37,7 @@ export async function useSession(tx: Queries, { token, now }: { token: string; n
       idleSince,
     ]);
   }
-  return row;
+  return row && { id: row.id, username: row.username, profileComplete: row.is_complete, profilePictureId: row.profile_picture_id };
 }
 
 export async function deleteSession(tx: Queries, token: string): Promise<void> {

@@ -2,9 +2,11 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import { Guard } from './Access.tsx';
 import { AppLayout } from './AppLayout.tsx';
+import { ComingSoonPage } from './pages/ComingSoonPage.tsx';
 import { ConfirmEmailPage } from './pages/ConfirmEmailPage.tsx';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx';
 import { LogInPage } from './pages/LogInPage.tsx';
+import { MyProfilePage } from './pages/MyProfilePage.tsx';
 import { OnboardingPage } from './pages/OnboardingPage.tsx';
 import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
@@ -37,7 +39,17 @@ export function App() {
         </Route>
         <Route element={<Guard access="auth" />}>
           <Route path="/onboarding" element={<OnboardingPage />} />
+          <Route path="/me" element={<MyProfilePage />} />
           <Route path="/settings" element={<SettingsPage />} />
+        </Route>
+        <Route element={<Guard access="complete" />}>
+          <Route path="/discover" element={<ComingSoonPage title="Discover" />} />
+          <Route path="/search" element={<ComingSoonPage title="Search" />} />
+          <Route path="/activity" element={<ComingSoonPage title="Activity" />} />
+          <Route path="/chat" element={<ComingSoonPage title="Chat" />} />
+          <Route path="/chat/:id" element={<ComingSoonPage title="Conversation" />} />
+          <Route path="/notifications" element={<ComingSoonPage title="Notifications" />} />
+          <Route path="/profiles/:id" element={<ComingSoonPage title="Profile" />} />
         </Route>
         <Route element={<Guard access="any" />}>
           <Route path="/confirm-email" element={<ConfirmEmailPage />} />

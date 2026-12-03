@@ -35,7 +35,7 @@ describe('me', () => {
       assert.equal(((await response.json()) as { error: { code: string } }).error.code, 'unauthenticated');
     });
 
-    it('answers the Me shape with the empty profile placeholder', async () => {
+    it('answers the Me shape with the empty profile', async () => {
       const user = await createUser(app.db);
       const cookie = await logIn(app, user);
       const response = await getJson(app, '/api/me', asCookie(cookie));

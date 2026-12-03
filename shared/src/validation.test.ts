@@ -1,6 +1,23 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalise, validateEmailChange, validateLogin, validatePasswordChange, validatePasswordReset, validatePasswordResetRequest, validateRegister, validateVerify } from './validation.ts';
+import {
+  isUuid,
+  normalise,
+  normaliseTag,
+  validateEmailChange,
+  validateLocation,
+  validateLocationQuery,
+  validateLogin,
+  validateProfilePatch,
+  validateProfilePicture,
+  validatePasswordChange,
+  validatePasswordReset,
+  validatePasswordResetRequest,
+  validateRegister,
+  validateTagPrefix,
+  validateTags,
+  validateVerify,
+} from './validation.ts';
 
 const valid = {
   email: 'Alice@Example.test',
@@ -244,5 +261,266 @@ describe('validateEmailChange', () => {
     assert.ok(!result.ok);
     assert.deepEqual(Object.keys(result.fields).sort(), ['currentPassword', 'email']);
     assert.equal(validateEmailChange({ email: 'a@b.test' }).ok, false);
+  });
+});
+
+describe('validateProfilePatch', () => {
+  const today = new Date('2026-06-15T10:00:00Z');
+
+  function patch(input: unknown) {
+    return validateProfilePatch(input, today);
+  }
+
+  function rejected(input: unknown): string[] {
+    const result = patch(input);
+    return result.ok ? [] : Object.keys(result.fields);
+  }
+
+  it('accepts an empty body and changes nothing', () => {
+    assert.deepEqual(patch({}), { ok: true, value: {} });
+  });
+
+  it('accepts every field and returns trimmed, NFC values', () => {
+    assert.deepEqual(
+      patch({
+        firstName: ' Zoé ',
+        lastName: 'Martin',
+        gender: 'woman',
+        interestedIn: ['man'],
+        biography: '  Hello\nthere  ',
+        birthDate: '2000-02-29',
+      }),
+      {
+        ok: true,
+        value: { firstName: 'Zoé', lastName: 'Martin', gender: 'woman', interestedIn: ['man'], biography: 'Hello\nthere', birthDate: '2000-02-29' },
+      },
+    );
+  });
+
+  it('rejects a body that is not an object', () => {
+    for (const input of [undefined, null, 'text', 42, []]) assert.equal(patch(input).ok, false);
+  });
+
+  it('rejects null on every field', () => {
+    assert.deepEqual(
+      rejected({ firstName: null, lastName: null, gender: null, interestedIn: null, biography: null, birthDate: null }).sort(),
+      ['biography', 'birthDate', 'firstName', 'gender', 'interestedIn', 'lastName'],
+    );
+  });
+
+  it('rejects unknown keys', () => {
+    assert.deepEqual(rejected({ gender: 'man', isComplete: true, 'gender = NULL --': 'x' }), ['isComplete', 'gender = NULL --']);
+  });
+
+  it('rejects an invalid first or last name', () => {
+    assert.deepEqual(rejected({ firstName: '', lastName: 'R2-D2' }), ['firstName', 'lastName']);
+  });
+
+  it('accepts man or woman as Gender, nothing else', () => {
+    assert.equal(patch({ gender: 'man' }).ok, true);
+    for (const gender of ['other', 'Man', '', 1]) assert.deepEqual(rejected({ gender }), ['gender']);
+  });
+
+  describe('interestedIn', () => {
+    it('accepts one or both genders', () => {
+      assert.equal(patch({ interestedIn: ['woman'] }).ok, true);
+      assert.deepEqual(patch({ interestedIn: ['woman', 'man'] }), { ok: true, value: { interestedIn: ['man', 'woman'] } });
+    });
+
+    it('rejects an empty set, duplicates, unknown values and non-arrays', () => {
+      for (const interestedIn of [[], ['man', 'man'], ['robot'], 'man', [1]]) {
+        assert.deepEqual(rejected({ interestedIn }), ['interestedIn']);
+      }
+    });
+  });
+
+  describe('biography', () => {
+    it('accepts 500 characters with line breaks', () => {
+      assert.equal(patch({ biography: `${'é'.repeat(250)}\n${'a'.repeat(249)}` }).ok, true);
+    });
+
+    it('rejects an empty or a 501-character biography', () => {
+      assert.deepEqual(rejected({ biography: '   ' }), ['biography']);
+      assert.deepEqual(rejected({ biography: 'a'.repeat(501) }), ['biography']);
+    });
+
+    it('rejects control characters other than a line break', () => {
+      for (const control of ['\u0000', '\t', '\r', '\u007f', '\u0085']) {
+        assert.deepEqual(rejected({ biography: `a${control}b` }), ['biography']);
+      }
+    });
+
+    it('rejects bidi overrides and isolates', () => {
+      for (const bidi of ['‪', '‮', '⁦', '⁩']) {
+        assert.deepEqual(rejected({ biography: `a${bidi}b` }), ['biography']);
+      }
+    });
+  });
+
+  describe('birthDate', () => {
+    it('accepts an age of exactly 18 and exactly 120', () => {
+      assert.equal(patch({ birthDate: '2008-06-15' }).ok, true);
+      assert.equal(patch({ birthDate: '1905-06-16' }).ok, true);
+    });
+
+    it('rejects an age under 18 or over 120', () => {
+      assert.deepEqual(rejected({ birthDate: '2008-06-16' }), ['birthDate']);
+      assert.deepEqual(rejected({ birthDate: '1905-06-15' }), ['birthDate']);
+    });
+
+    it('rejects an impossible date or another format', () => {
+      for (const birthDate of ['2001-02-29', '2000-13-01', '2000-1-01', '01/02/2000', '2000-01-01T00:00:00Z', '']) {
+        assert.deepEqual(rejected({ birthDate }), ['birthDate']);
+      }
+    });
+  });
+});
+
+describe('normaliseTag', () => {
+  it('trims, lowercases and drops leading #', () => {
+    assert.equal(normaliseTag('  #Vegan '), 'vegan');
+    assert.equal(normaliseTag('##Rock-Climbing'), 'rock-climbing');
+    assert.equal(normaliseTag('vegan'), 'vegan');
+  });
+
+  it('keeps a # that is not leading, for the charset to reject', () => {
+    assert.equal(normaliseTag('c#'), 'c#');
+  });
+});
+
+describe('validateTags', () => {
+  const names = (count: number) => Array.from({ length: count }, (_, index) => `tag-${index}`);
+
+  it('accepts 1 to 10 tags and returns them normalised', () => {
+    assert.deepEqual(validateTags({ tags: ['#Vegan', 'Rock-Climbing', 'k2'] }), {
+      ok: true,
+      value: { tags: ['vegan', 'rock-climbing', 'k2'] },
+    });
+    assert.equal(validateTags({ tags: names(10) }).ok, true);
+  });
+
+  it('merges names that normalise to the same tag', () => {
+    assert.deepEqual(validateTags({ tags: ['#Vegan', 'vegan', 'VEGAN'] }), { ok: true, value: { tags: ['vegan'] } });
+  });
+
+  it('rejects 0 or more than 10 tags', () => {
+    assert.deepEqual(validateTags({ tags: [] }), { ok: false, fields: { tags: 'Choose 1 to 10 tags.' } });
+    assert.deepEqual(validateTags({ tags: names(11) }), { ok: false, fields: { tags: 'Choose 1 to 10 tags.' } });
+  });
+
+  it('rejects a name outside the tag charset or length', () => {
+    for (const tag of ['a', 'x'.repeat(31), 'c++', 'two words', 'café', "o'neil", '%', '<img src=x>', '#']) {
+      const result = validateTags({ tags: ['vegan', tag] });
+      assert.ok(!result.ok, tag);
+      assert.deepEqual(Object.keys(result.fields), ['tags']);
+    }
+  });
+
+  it('accepts names of exactly 2 and 30 characters', () => {
+    assert.equal(validateTags({ tags: ['ab', 'x'.repeat(30)] }).ok, true);
+  });
+
+  it('rejects a body without a list of strings', () => {
+    for (const input of [undefined, null, [], {}, { tags: 'vegan' }, { tags: [1] }, { tags: [null] }]) {
+      assert.deepEqual(Object.keys((validateTags(input) as { fields: object }).fields), ['tags']);
+    }
+  });
+});
+
+describe('validateTagPrefix', () => {
+  it('accepts 2 to 30 characters of the tag charset, normalised', () => {
+    assert.deepEqual(validateTagPrefix({ prefix: 've' }), { ok: true, value: { prefix: 've' } });
+    assert.deepEqual(validateTagPrefix({ prefix: '#Ve' }), { ok: true, value: { prefix: 've' } });
+    assert.equal(validateTagPrefix({ prefix: 'x'.repeat(30) }).ok, true);
+  });
+
+  it('rejects a short prefix, LIKE wildcards and SQL payloads', () => {
+    for (const prefix of ['v', '', 'x'.repeat(31), '%', 've%', '_a', 'a_', '\\a', "a'", "' OR 1=1 --", 'a; DROP TABLE tags', "' UNION SELECT email FROM users --"]) {
+      assert.deepEqual(Object.keys((validateTagPrefix({ prefix }) as { fields: object }).fields), ['prefix'], prefix);
+    }
+  });
+
+  it('rejects a missing or repeated prefix', () => {
+    assert.equal(validateTagPrefix({}).ok, false);
+    assert.equal(validateTagPrefix({ prefix: ['ve', 'vi'] }).ok, false);
+  });
+});
+
+describe('isUuid', () => {
+  it('accepts a uuid in either case', () => {
+    assert.equal(isUuid('0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b'), true);
+    assert.equal(isUuid('0193A1B2-C3D4-7E5F-8A6B-7C8D9E0F1A2B'), true);
+  });
+
+  it('rejects anything else', () => {
+    for (const value of ['', 'nope', '0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2', '0193a1b2c3d47e5f8a6b7c8d9e0f1a2b', "0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2' OR '1'='1", '0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2g']) {
+      assert.equal(isUuid(value), false, value);
+    }
+  });
+});
+
+describe('validateProfilePicture', () => {
+  it('accepts a uuid photoId', () => {
+    const photoId = '0193a1b2-0000-7000-8000-000000000000';
+    assert.deepEqual(validateProfilePicture({ photoId }), { ok: true, value: { photoId } });
+  });
+
+  it('rejects a missing, non-text or malformed photoId', () => {
+    for (const input of [{}, { photoId: 42 }, { photoId: 'nope' }, { photoId: "1' OR '1'='1" }]) {
+      assert.equal(validateProfilePicture(input).ok, false, JSON.stringify(input));
+    }
+  });
+});
+
+describe('validateLocationQuery', () => {
+  it('accepts 2 to 200 characters, trimmed', () => {
+    assert.deepEqual(validateLocationQuery({ q: '  Le Havre ' }), { ok: true, value: { q: 'Le Havre' } });
+    assert.ok(validateLocationQuery({ q: 'x'.repeat(200) }).ok);
+  });
+
+  it('rejects a missing, short, long or control-character query', () => {
+    for (const input of [{}, { q: 'x' }, { q: '  x  ' }, { q: 'x'.repeat(201) }, { q: 'Par\u0000is' }, { q: 'Paris\u202E' }, { q: ['Paris'] }]) {
+      const result = validateLocationQuery(input);
+      assert.ok(!result.ok, JSON.stringify(input));
+      assert.deepEqual(Object.keys(result.fields), ['q']);
+    }
+  });
+});
+
+describe('validateLocation', () => {
+  it('accepts a source and coordinates in range, ignoring other fields', () => {
+    assert.deepEqual(validateLocation({ source: 'gps', lat: -90, lng: 180, label: 'Anywhere' }), {
+      ok: true,
+      value: { source: 'gps', lat: -90, lng: 180 },
+    });
+    assert.ok(validateLocation({ source: 'manual', lat: 48.8838, lng: -2.3215 }).ok);
+  });
+
+  it('rejects out-of-range, non-finite or non-number coordinates', () => {
+    for (const [lat, lng] of [
+      [90.0001, 0],
+      [-91, 0],
+      [0, 180.5],
+      [0, -181],
+      ['48.8', 2.3],
+      [null, 2.3],
+      [Number.NaN, 2.3],
+      [48.8, Number.POSITIVE_INFINITY],
+    ]) {
+      const result = validateLocation({ source: 'gps', lat, lng });
+      assert.ok(!result.ok, `${lat}, ${lng}`);
+      assert.ok(Object.keys(result.fields).every((field) => field === 'lat' || field === 'lng'));
+    }
+  });
+
+  it('rejects a source other than gps or manual', () => {
+    const result = validateLocation({ source: 'ip', lat: 1, lng: 1 });
+    assert.ok(!result.ok);
+    assert.deepEqual(Object.keys(result.fields), ['source']);
+  });
+
+  it('rejects a body that is not an object', () => {
+    assert.ok(!validateLocation(null).ok);
+    assert.ok(!validateLocation([1, 2]).ok);
   });
 });
