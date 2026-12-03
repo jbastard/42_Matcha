@@ -1,10 +1,6 @@
 import type { Queries } from './db.ts';
 import { lockProfile } from './profiles.ts';
 
-export function photoUrl(id: string): string {
-  return `/api/photos/${id}`;
-}
-
 export const MAX_PHOTOS = 5;
 
 export async function insertPhoto(tx: Queries, userId: string): Promise<string | null> {

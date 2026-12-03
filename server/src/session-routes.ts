@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { SessionResponse, SessionUser as SessionPayload } from '@matcha/shared/api/session.ts';
 import type { ApiHandler } from './api.ts';
-import { photoUrl } from './photos.ts';
+import { photoUrl } from './profiles.ts';
 import type { SessionUser } from './sessions.ts';
 
 export function sessionPayload(version: string, user: SessionUser): SessionPayload {

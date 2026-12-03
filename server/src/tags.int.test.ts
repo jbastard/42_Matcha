@@ -179,7 +179,9 @@ describe('Interest Tags', () => {
         const third = await read(cookie);
         assert.equal(third.status, 200);
         assert.ok(Number(third.headers.get('Retry-After')) > 0);
-        assert.equal(((await third.json()) as BusinessFailure).error.code, 'rate_limited');
+        const body = (await third.json()) as BusinessFailure;
+        assert.equal(body.ok, false);
+        assert.equal(body.error.code, 'rate_limited');
         assert.deepEqual(await (await read(otherCookie)).json(), []);
       } finally {
         await limited.close();

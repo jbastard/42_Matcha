@@ -1,7 +1,6 @@
 import type { Gender, Photo } from '@matcha/shared/api/common.ts';
 import type { LocationBody, LocationSource, Me, ProfilePatchBody } from '@matcha/shared/api/me.ts';
 import type { Queries } from './db.ts';
-import { photoUrl } from './photos.ts';
 
 type ProfileColumn = 'gender' | 'biography' | 'birth_date';
 type UserColumn = 'first_name' | 'last_name';
@@ -18,6 +17,10 @@ const USER_COLUMNS: Record<'firstName' | 'lastName', UserColumn> = {
 };
 
 export type Profile = Me['profile'] & { complete: boolean };
+
+export function photoUrl(id: string): string {
+  return `/api/photos/${id}`;
+}
 
 export async function lockProfile(tx: Queries, userId: string): Promise<void> {
   await tx.query('SELECT 1 FROM profiles WHERE user_id = $1 FOR UPDATE', [userId]);

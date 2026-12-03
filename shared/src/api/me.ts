@@ -36,7 +36,7 @@ export type TagsBody = { tags: string[] };
 export type TagsResponse = Me | { ok: false; error: ApiError };
 
 export type TagSuggestionsQuery = { prefix: string };
-export type TagSuggestionsResponse = string[];
+export type TagSuggestionsResponse = string[] | { ok: false; error: ApiError & { code: 'rate_limited' } };
 
 export type PhotoUploadResponse = Result<{ me: Me }>;
 

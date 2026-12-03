@@ -1,3 +1,5 @@
+import type { LocationSource } from '@matcha/shared/api/me.ts';
+
 export type Gender = 'man' | 'woman';
 
 export type DistanceBand = 'near' | 'mid' | 'far';
@@ -62,7 +64,7 @@ export type ProfileDetailData = ProfileCardData & {
   conversationId: string | null;
 } & Presence;
 
-export type LocationData = { label: string; source: 'gps' | 'manual'; updatedAt: string };
+export type LocationData = { label: string; source: LocationSource; updatedAt: string };
 
 export type MeData = {
   id: string;
