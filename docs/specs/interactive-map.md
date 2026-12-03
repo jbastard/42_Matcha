@@ -52,7 +52,7 @@ The Criteria of `BrowseCriteria` apply, with the same parameter names and rules,
 
 - Wide shell: a "Map" text link after Search in the header.
 - Narrow shell: no sixth tab. Discover and Search each show a "Map" button that opens `/map` with the Criteria of the current URL.
-- The Criteria form is the one of Discover (Apply, Reset, "Filters" button with the active count), without the distance control and the sort.
+- The Criteria form is the one of Discover (Apply, Reset, "Criteria" button with the active count), without the distance control and the sort.
 - The query string holds only the Criteria, as on Discover. Centre and zoom are not kept: opening `/map` again starts on the viewer's cell.
 - "Nobody in view" shows one sentence suggesting to zoom out or Reset.
 - If tiles fail to load, markers still show on the empty background; nothing else changes.

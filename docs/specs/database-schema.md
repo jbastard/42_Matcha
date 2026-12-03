@@ -72,7 +72,7 @@ One row per user, created empty in the registration transaction. Columns stay nu
 
 - **Compatible** in SQL: `viewer.gender = 'man'` matches `candidate.seeks_men`, `'woman'` matches `seeks_women`, both ways.
 - `is_complete` is recomputed by `recomputeCompleteness(user)` after any write to profile fields, photos, tags or location: every field set, 1..10 tags, at least one photo with one Profile Picture, a location.
-- `popularity_score` is recomputed by `recompute(user)` as specified in issue 16.
+- `popularity_score` is recomputed by `recompute(user)` from current state (issue 16): each distinct other user counts once, an active Crush received +5, a Connection +5 more, a Visitor +1, a Fake Report received -10; blocks and messages are not signals. `raw = max(0, sum)`, `score = round(100 * raw / (raw + 50))`. No time window and no decay: the score changes only through writes, which recompute it in their transaction (Crush, Uncrush, Connection, first Visit by a visitor, Fake Report, Account Deletion of a user who acted). A global recompute script runs after seeding and doubles as a consistency check.
 
 ### `photos`
 
@@ -155,9 +155,9 @@ Unique partial index `(recipient_id, actor_id, type) WHERE read_at IS NULL`: ins
 | Column | Type | Constraints |
 |---|---|---|
 | `kind` | `text` | `CHECK (kind in ('reverse', 'search'))`, PK with `query` |
-| `query` | `text` | normalised query or rounded coordinates |
+| `query` | `text` | normalised query, or coordinates rounded to 3 decimals for `reverse` |
 | `response` | `jsonb` | not null |
-| `fetched_at` | `timestamptz` | not null; the TTL is applied on read |
+| `fetched_at` | `timestamptz` | not null; a row older than 30 days is ignored on read and refreshed |
 
 ## Indexes
 

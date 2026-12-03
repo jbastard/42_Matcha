@@ -49,6 +49,7 @@ Initial variables, each spec adding its own (the rate-limit thresholds of `docs/
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | user and pass | Nodemailer transport (issue 7) |
 | `MAILPIT_UI_PORT` | no | host port of the Mailpit UI |
 | `NOMINATIM_EMAIL` | no | contact in the Nominatim User-Agent |
+| `NOMINATIM_URL` | no | Nominatim base URL, default the public instance; switchable without a release (usage policy) and pointed at a stub in tests |
 | `UPLOADS_DIR` | no | re-encoded photos, `data/uploads` in development |
 | `SEED_DEMO_PASSWORD` | yes | password of the two Demo Accounts (`docs/specs/seed.md`) |
 | `MONITOR_HEARTBEAT_URL`, `BACKUP_HEARTBEAT_URL` | yes | Better Stack heartbeats, production only (`docs/specs/monitoring.md`) |

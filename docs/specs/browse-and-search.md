@@ -1,6 +1,6 @@
 # Browse and search
 
-How users narrow and order lists of profiles on Discover and Search (R-BROW-05, R-BROW-06, R-SRCH-01, R-SRCH-02). The default order of both lists is the Suggestion ranking of issue 17; screens and routes come from `docs/specs/screens-and-navigation.md`. Decided in issue 29.
+How users narrow and order lists of profiles on Discover and Search (R-BROW-05, R-BROW-06, R-SRCH-01, R-SRCH-02). The default order of both lists is the Suggestion ranking of issue 17 (distance band ascending, then `0.6 * min(common_tags, 5) / 5 + 0.4 * popularity_score / 100` descending, then distance, then id); screens and routes come from `docs/specs/screens-and-navigation.md`. Decided in issue 29.
 
 ## One model, two screens
 
@@ -8,7 +8,7 @@ Discover and Search share one set of Criteria, one sort, one query and one param
 
 | | Discover | Search |
 |---|---|---|
-| Population | Suggestions: Complete Profile, Compatible, not the viewer, no block or fake report either way, not already crushed by the viewer | Same, but profiles the viewer has crushed or is connected with are included |
+| Population | Suggestions: Complete Profile, Compatible, not the viewer, no block either way (a Fake Report blocks; an Unblock restores visibility while the report keeps counting in the Popularity Score), not already crushed by the viewer | Same, but profiles the viewer has crushed or is connected with are included |
 | Criteria | Optional | At least one required (R-SRCH-01) |
 | Default order | Suggestion ranking | Suggestion ranking |
 
@@ -49,7 +49,7 @@ All bounds are inclusive. Any combination may be set; each one narrows the list.
 - The state lives only in the query string, with the same names on the SPA route and the API: `/discover?ageMin=25&sort=distance` loads `GET /api/suggestions?ageMin=25&sort=distance`; `/search?...` loads `GET /api/search?...`. Back, forward and shared links work. Nothing is stored server-side or in browser storage.
 - A parameter at its default or at its outermost bound is left out of the URL.
 - `offset` exists on the API only; pages hold 20 profiles. The page is never in the SPA URL.
-- The API rejects an invalid parameter with 400 and per-field errors (hand-rolled validation, ADR 0001), and `GET /api/search` without any criterion with 400. The SPA ignores an invalid parameter it reads from the URL instead of showing an error.
+- The API rejects an invalid parameter with 400 and per-field errors (hand-rolled validation, ADR 0001), and `GET /api/search` without any criterion with 400. A parameter sent at its default or outermost bound (`ageMin=18`, `popularityMax=100`, `tagsMin=0`) counts as absent. The SPA ignores an invalid parameter it reads from the URL instead of showing an error.
 - The full HTTP contract is in `docs/specs/api-contract.md`.
 
 ## Screen behaviour
@@ -58,7 +58,7 @@ The spec fixes behaviour; layout (panel, sheet on narrow screens) is the design 
 
 - Controls: RangeSlider for age and Popularity Score, a single-thumb slider for distance with a "No limit" end, a number control for Common Tags count, the Interest Tag input with chips, a sort select with a direction toggle.
 - Criteria apply on an explicit "Apply" button; a "Reset" button clears them all. Sort applies at once.
-- Discover shows a "Filters" button with the number of active Criteria.
+- Discover shows a "Criteria" button with the number of active Criteria.
 - Results load 20 at a time with a "Load more" button at the end of the list, hidden once a page answers `next: null`. No infinite scroll, no total count.
 
 States:
@@ -66,6 +66,6 @@ States:
 | Screen | Situation | Shows |
 |---|---|---|
 | Discover | No Criteria, no Suggestion | One warm sentence that nobody new is around yet |
-| Discover | Criteria set, nothing left | "Filters too narrow" with Reset |
+| Discover | Criteria set, nothing left | "Criteria too narrow" with Reset |
 | Search | No criterion yet | The Criteria form alone, no list |
 | Search | No result | "No profile matches" with the Criteria still editable |

@@ -87,7 +87,7 @@ Nominatim calls also pass through one server-side queue at 1 request per second 
 
 ## Photo access
 
-`GET /api/photos/:id` answers 404 unless the requester owns the photo, or neither user has blocked or fake-reported the other (R-VIEW-09). The photo id being an unguessable uuidv7 is not the access control: ids are handed out in every ProfileCard. `Cache-Control: private, max-age=3600`, so a Block reaches the other browser within an hour; never `immutable`.
+`GET /api/photos/:id` answers 404 unless the requester owns the photo, or neither user has blocked the other (R-VIEW-09; a Fake Report blocks). The photo id being an unguessable uuidv7 is not the access control: ids are handed out in every ProfileCard. `Cache-Control: private, max-age=3600`, so a Block reaches the other browser within an hour; never `immutable`.
 
 ## Upload pipeline
 
@@ -95,7 +95,7 @@ Nominatim calls also pass through one server-side queue at 1 request per second 
 
 1. multer on this route only, memory storage, `fileSize` 10 MB, `files: 1`, `fields: 0`, one field `photo`. The 5-photo cap (R-PROF-01) is checked in the insert transaction.
 2. At startup, every libvips loader except JPEG, PNG and WebP is blocked with `sharp.block`. SVG is never accepted.
-3. `sharp(buffer, { limitInputPixels: 40e6, failOn: 'warning', autoOrient: true })`; `metadata()` must report an allowed format; resized to a 1600 px max edge; re-encoded to one output format. Metadata is stripped. Any sharp error answers `invalid_image`, never a 500.
+3. `sharp(buffer, { limitInputPixels: 40e6, failOn: 'warning', autoOrient: true })`; `metadata()` must report an allowed format; resized to a 1600 px max edge; re-encoded to WebP, quality 82. Metadata is stripped. Any sharp error answers `invalid_image`, never a 500.
 4. Only the re-encoded output is stored, named by the photo uuid, on a volume outside any static root.
 5. Served by [Photo access](#photo-access) with a fixed `Content-Type` and `nosniff`.
 6. sharp is kept at or above 0.35.3 and its advisories are watched.
@@ -111,8 +111,8 @@ Additions to `docs/specs/calls.md` and ADR 0010:
 ## WebSocket
 
 - `ws` server with `maxPayload` 1 kB: incoming frames are ignored (ADR 0005), so nothing large is ever expected.
-- At most 5 sockets per user; the oldest is closed when a sixth opens.
-- A socket whose session expires or is deleted (logout, password change, Account Deletion) is closed with code 4001, checked at each ping.
+- At most 5 sockets per user; the oldest is closed with code 4002 when a sixth opens.
+- A socket whose session is deleted (logout, password change or reset, Account Deletion) is closed with code 4001 at once; expiry is checked at each ping, which reads the session without sliding its idle expiry.
 
 ## Login timing
 
