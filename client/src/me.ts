@@ -3,11 +3,16 @@ import type { ApiError } from '@matcha/shared/api/common.ts';
 import type { Me, ProfilePatchBody, TagsBody } from '@matcha/shared/api/me.ts';
 import { validateTagPrefix } from '@matcha/shared/validation.ts';
 import { api, ApiProtocolError, request } from './api.ts';
+import { waitText } from './pages/errors.ts';
 import { useSession } from './session.tsx';
 
 export const ME_KEY = ['me'];
 
 export type ProfileUpdate = { ok: true; me: Me } | { ok: false; error: ApiError; retryAfter: number };
+
+export function failureText(update: Extract<ProfileUpdate, { ok: false }>): string {
+  return update.error.code === 'rate_limited' ? waitText(update.retryAfter) : update.error.message;
+}
 
 type ProfileWrite<Body> = (body: Body) => Promise<{ payload: Me | { ok: false; error: ApiError }; response: Response }>;
 

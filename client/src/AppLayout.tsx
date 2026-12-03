@@ -35,7 +35,7 @@ function Shell() {
       visitor={state.visitor}
       onLogout={() => void logOut()}
       loggingOut={loggingOut}
-      onboardingGate={location.pathname === '/onboarding' && (location.state as GateState | null)?.gate === true}
+      onboardingGate={state.visitor.state === 'incomplete' && location.pathname === '/onboarding' && (location.state as GateState | null)?.gate === true}
       toasts={state.accountDeleted && <Toast defaultOpen title="Your account has been deleted." description="Your username and email are free again." />}
     >
       <Outlet />

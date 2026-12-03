@@ -2,15 +2,11 @@ import { useState } from 'react';
 import type { LocationBody, LocationCandidate } from '@matcha/shared/api/me.ts';
 import { validateLocationQuery } from '@matcha/shared/validation.ts';
 import { request } from './api.ts';
-import { useProfileMutation, type ProfileUpdate } from './me.ts';
-import { GENERIC_ERROR, waitText } from './pages/errors.ts';
+import { failureText, useProfileMutation } from './me.ts';
+import { GENERIC_ERROR } from './pages/errors.ts';
 import type { LocationProps } from './screens/profileFields.tsx';
 
 const POSITION_OPTIONS: PositionOptions = { enableHighAccuracy: false, timeout: 10_000, maximumAge: 10 * 60_000 };
-
-function failureText(update: Extract<ProfileUpdate, { ok: false }>): string {
-  return update.error.code === 'rate_limited' ? waitText(update.retryAfter) : update.error.message;
-}
 
 export function useLocationSection(): Omit<LocationProps, 'location'> {
   const saveLocation = useProfileMutation(async (body: LocationBody) => {

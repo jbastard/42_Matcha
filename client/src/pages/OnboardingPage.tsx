@@ -1,36 +1,21 @@
 import { useState } from 'react';
 import { validateProfilePatch, validateTags } from '@matcha/shared/validation.ts';
-import { ApiProtocolError } from '../api.ts';
 import { useLocationSection } from '../location.ts';
-import {
-  useChooseProfilePicture,
-  useDeletePhoto,
-  useMe,
-  useTagSuggestions,
-  useUpdateMe,
-  useUpdateTags,
-  useUploadPhoto,
-  type ProfileUpdate,
-} from '../me.ts';
+import { failureText, useMe, useTagSuggestions, useUpdateMe, useUpdateTags, type ProfileUpdate } from '../me.ts';
+import { usePhotoSection } from '../photos.ts';
 import { OnboardingScreen, type OnboardingStep } from '../screens/OnboardingScreen.tsx';
 import type { AboutValues } from '../screens/profileFields.tsx';
 import { ErrorState } from '../ui/ErrorState.tsx';
 import { Loading, TextSkeleton } from '../ui/Skeleton.tsx';
 import type { FieldErrors } from '../ui/types.ts';
-import { GENERIC_ERROR, waitText } from './errors.ts';
-
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-const PHOTO_TOO_LARGE = 'Choose a photo of 10 MB or less.';
+import { GENERIC_ERROR } from './errors.ts';
 
 export function OnboardingPage() {
   const me = useMe();
   const updateMe = useUpdateMe();
   const updateTags = useUpdateTags();
-  const uploadPhoto = useUploadPhoto();
-  const deletePhoto = useDeletePhoto();
-  const chooseProfilePicture = useChooseProfilePicture();
+  const photos = usePhotoSection();
   const location = useLocationSection();
-  const [photoError, setPhotoError] = useState<string>();
   const [step, setStep] = useState<OnboardingStep>(1);
   const [aboutErrors, setAboutErrors] = useState<FieldErrors<keyof AboutValues>>({});
   const [tagsError, setTagsError] = useState<string>();
@@ -39,9 +24,8 @@ export function OnboardingPage() {
   const [formError, setFormError] = useState<string>();
 
   function showFailure(update: Extract<ProfileUpdate, { ok: false }>, showFields: (fields: Record<string, string>) => void) {
-    if (update.error.code === 'rate_limited') setFormError(waitText(update.retryAfter));
-    else if (update.error.fields) showFields(update.error.fields);
-    else setFormError(update.error.message);
+    if (update.error.code !== 'rate_limited' && update.error.fields) showFields(update.error.fields);
+    else setFormError(failureText(update));
   }
 
   async function saveAbout(values: AboutValues) {
@@ -84,32 +68,6 @@ export function OnboardingPage() {
     }
   }
 
-  async function upload(photo: File) {
-    setPhotoError(undefined);
-    if (photo.size > MAX_PHOTO_BYTES) {
-      setPhotoError(PHOTO_TOO_LARGE);
-      return;
-    }
-    try {
-      const update = await uploadPhoto.mutateAsync(photo);
-      if (update.ok) return;
-      setPhotoError(update.error.code === 'rate_limited' ? waitText(update.retryAfter) : update.error.message);
-    } catch (error) {
-      setPhotoError(error instanceof ApiProtocolError && error.status === 413 ? PHOTO_TOO_LARGE : GENERIC_ERROR);
-    }
-  }
-
-  async function changePhotos(change: Promise<ProfileUpdate>) {
-    setPhotoError(undefined);
-    try {
-      const update = await change;
-      if (update.ok) return;
-      setPhotoError(update.error.code === 'rate_limited' ? waitText(update.retryAfter) : update.error.message);
-    } catch {
-      setPhotoError(GENERIC_ERROR);
-    }
-  }
-
   function goBack() {
     setFormError(undefined);
     setStep((current) => (current > 1 ? ((current - 1) as OnboardingStep) : current));
@@ -133,13 +91,7 @@ export function OnboardingPage() {
       onContinueFromPhotos={() => setStep(4)}
       tagSuggestions={tagSuggestions}
       onTagQueryChange={setTagQuery}
-      photos={{
-        onUpload: (photo) => void upload(photo),
-        onDelete: (id) => void changePhotos(deletePhoto.mutateAsync(id)),
-        onChooseProfilePicture: (id) => void changePhotos(chooseProfilePicture.mutateAsync(id)),
-        uploading: uploadPhoto.isPending,
-        error: photoError,
-      }}
+      photos={photos}
       location={location}
       saving={updateMe.isPending || updateTags.isPending}
       aboutErrors={aboutErrors}

@@ -6,6 +6,7 @@ import { ComingSoonPage } from './pages/ComingSoonPage.tsx';
 import { ConfirmEmailPage } from './pages/ConfirmEmailPage.tsx';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx';
 import { LogInPage } from './pages/LogInPage.tsx';
+import { MyProfilePage } from './pages/MyProfilePage.tsx';
 import { OnboardingPage } from './pages/OnboardingPage.tsx';
 import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
@@ -38,6 +39,7 @@ export function App() {
         </Route>
         <Route element={<Guard access="auth" />}>
           <Route path="/onboarding" element={<OnboardingPage />} />
+          <Route path="/me" element={<MyProfilePage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
         <Route element={<Guard access="complete" />}>
