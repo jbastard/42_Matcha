@@ -39,6 +39,7 @@ export function OnboardingPage() {
         onSaveAbout={noop}
         onSaveTags={noop}
         onContinueFromPhotos={noop}
+        onFinish={noop}
         tagSuggestions={tags.suggestions}
         onTagQueryChange={tags.onQueryChange}
         photos={PHOTO_CALLBACKS}

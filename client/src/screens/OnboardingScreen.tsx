@@ -22,6 +22,7 @@ type OnboardingScreenProps = {
   onSaveAbout: (values: AboutValues) => void;
   onSaveTags: (tags: string[]) => void;
   onContinueFromPhotos: () => void;
+  onFinish: () => void;
   tagSuggestions: string[];
   onTagQueryChange: (query: string) => void;
   photos: {
@@ -83,6 +84,7 @@ export function OnboardingScreen({
   onSaveAbout,
   onSaveTags,
   onContinueFromPhotos,
+  onFinish,
   tagSuggestions,
   onTagQueryChange,
   photos,
@@ -116,8 +118,13 @@ export function OnboardingScreen({
       </div>
       {step === 4 ? (
         <div className="flex flex-col gap-md rounded-card bg-surface p-md shadow-card">
+          {formError && <FormErrorBanner message={formError} />}
           <LocationSection location={me.profile.location} {...location} />
-          <StepActions step={step} onBack={onBack} />
+          <StepActions step={step} onBack={onBack}>
+            <Button onClick={onFinish} disabled={me.profile.location === null}>
+              Finish
+            </Button>
+          </StepActions>
         </div>
       ) : (
         <form noValidate onSubmit={submit} className="flex flex-col gap-md rounded-card bg-surface p-md shadow-card">
