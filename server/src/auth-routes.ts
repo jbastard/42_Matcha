@@ -9,6 +9,7 @@ import type { Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
 import { consumeToken, deleteTokensOf, issueToken } from './one-time-tokens.ts';
 import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPassword } from './password.ts';
+import { insertEmptyProfile } from './profiles.ts';
 import type { createRateLimiter } from './rate-limit.ts';
 import { clearSessionCookie, setSessionCookie } from './session-middleware.ts';
 import { sessionPayload } from './session-routes.ts';
@@ -93,6 +94,7 @@ export function createAuthRouter({ config, db, logger, mailer, version, limitRat
           passwordHash: await hashPassword(password),
           createdAt: instant,
         });
+        await insertEmptyProfile(tx, userId);
         const token = generateToken();
         await issueToken(tx, {
           userId,

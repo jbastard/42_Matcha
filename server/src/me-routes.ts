@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
 import type { Me } from '@matcha/shared/api/me.ts';
-import { validateDeleteAccount, validateEmailChange, validatePasswordChange } from '@matcha/shared/validation.ts';
+import { validateDeleteAccount, validateEmailChange, validatePasswordChange, validateProfilePatch } from '@matcha/shared/validation.ts';
 import { apiError, businessFailure, invalidRequest, type ApiHandler } from './api.ts';
 import type { Config } from './config.ts';
 import { now } from './clock.ts';
@@ -10,6 +10,7 @@ import type { Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
 import { deleteTokensOf, issueToken } from './one-time-tokens.ts';
 import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPassword } from './password.ts';
+import { findProfile, recomputeCompleteness, updateProfile } from './profiles.ts';
 import type { createRateLimiter } from './rate-limit.ts';
 import { clearSessionCookie, requireAuth, type RequestSession } from './session-middleware.ts';
 import { deleteSessionsOf } from './sessions.ts';
@@ -17,6 +18,7 @@ import { generateToken } from './tokens.ts';
 import { deleteUser, findAccount, findByEmail, findPasswordContext, findPasswordHash, replacePassword, setPendingEmail } from './users.ts';
 
 const SENSITIVE_ACCOUNT_WINDOW_MS = 15 * 60_000;
+const PROFILE_WRITES_WINDOW_MS = 10 * 60_000;
 const HOUR_MS = 3_600_000;
 const EMAIL_CHANGE_TOKEN_TTL_MS = 24 * HOUR_MS;
 
@@ -30,21 +32,10 @@ type MeDeps = {
 
 export async function meOf(db: Db, userId: string): Promise<Me | null> {
   const account = await findAccount(db, userId);
-  if (account === null) return null;
-  return {
-    ...account,
-    profile: {
-      gender: null,
-      interestedIn: ['man', 'woman'],
-      biography: null,
-      birthDate: null,
-      tags: [],
-      photos: [],
-      location: null,
-      popularityScore: 0,
-    },
-    profileComplete: false,
-  };
+  const found = account && (await findProfile(db, userId));
+  if (!account || !found) return null;
+  const { complete, ...profile } = found;
+  return { ...account, profile, profileComplete: complete };
 }
 
 function unauthenticated(res: Response): void {
@@ -64,6 +55,12 @@ export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps
     limit: config.rateLimits.emailChange,
     windowMs: HOUR_MS,
     key: (req) => (req.session ? `email-change|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
+  });
+
+  const limitProfileWrites = limitRate({
+    limit: config.rateLimits.profileWrites,
+    windowMs: PROFILE_WRITES_WINDOW_MS,
+    key: (req) => (req.session ? `profile-writes|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
   });
 
   async function checkCurrentPassword(
@@ -86,6 +83,29 @@ export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps
 
   const read: ApiHandler<'GET /api/me'> = async (req, res) => {
     const me = req.session ? await meOf(db, req.session.user.id) : null;
+    if (me === null) {
+      unauthenticated(res);
+      return;
+    }
+    res.json(me);
+  };
+
+  const updateMe: ApiHandler<'PATCH /api/me'> = async (req, res) => {
+    const session = req.session;
+    if (!session) {
+      unauthenticated(res);
+      return;
+    }
+    const parsed = validateProfilePatch(req.body, now());
+    if (!parsed.ok) {
+      res.status(400).json(invalidRequest(parsed.fields));
+      return;
+    }
+    await db.transaction(async (tx) => {
+      await updateProfile(tx, session.user.id, parsed.value);
+      await recomputeCompleteness(tx, session.user.id);
+    });
+    const me = await meOf(db, session.user.id);
     if (me === null) {
       unauthenticated(res);
       return;
@@ -211,6 +231,7 @@ export function createMeRouter({ config, db, logger, mailer, limitRate }: MeDeps
   };
 
   router.get('/', requireAuth, read);
+  router.patch('/', requireAuth, limitProfileWrites, updateMe);
   router.delete('/', requireAuth, limitSensitiveAccount, deleteAccount);
   router.put('/email', requireAuth, limitEmailChange, changeEmail);
   router.delete('/email/pending', requireAuth, cancelPendingEmail);

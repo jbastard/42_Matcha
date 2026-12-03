@@ -7,7 +7,7 @@ export function sessionPayload(version: string, user: SessionUser): SessionPaylo
   return {
     version,
     user: { id: user.id, username: user.username, profilePictureUrl: null },
-    profileComplete: false,
+    profileComplete: user.profileComplete,
     counts: { unreadConversations: 0, unreadNotifications: 0 },
   };
 }

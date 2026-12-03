@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalise, validateEmailChange, validateLogin, validatePasswordChange, validatePasswordReset, validatePasswordResetRequest, validateRegister, validateVerify } from './validation.ts';
+import { normalise, validateEmailChange, validateLogin, validateProfilePatch, validatePasswordChange, validatePasswordReset, validatePasswordResetRequest, validateRegister, validateVerify } from './validation.ts';
 
 const valid = {
   email: 'Alice@Example.test',
@@ -244,5 +244,117 @@ describe('validateEmailChange', () => {
     assert.ok(!result.ok);
     assert.deepEqual(Object.keys(result.fields).sort(), ['currentPassword', 'email']);
     assert.equal(validateEmailChange({ email: 'a@b.test' }).ok, false);
+  });
+});
+
+describe('validateProfilePatch', () => {
+  const today = new Date('2026-06-15T10:00:00Z');
+
+  function patch(input: unknown) {
+    return validateProfilePatch(input, today);
+  }
+
+  function rejected(input: unknown): string[] {
+    const result = patch(input);
+    return result.ok ? [] : Object.keys(result.fields);
+  }
+
+  it('accepts an empty body and changes nothing', () => {
+    assert.deepEqual(patch({}), { ok: true, value: {} });
+  });
+
+  it('accepts every field and returns trimmed, NFC values', () => {
+    assert.deepEqual(
+      patch({
+        firstName: ' Zoé ',
+        lastName: 'Martin',
+        gender: 'woman',
+        interestedIn: ['man'],
+        biography: '  Hello\nthere  ',
+        birthDate: '2000-02-29',
+      }),
+      {
+        ok: true,
+        value: { firstName: 'Zoé', lastName: 'Martin', gender: 'woman', interestedIn: ['man'], biography: 'Hello\nthere', birthDate: '2000-02-29' },
+      },
+    );
+  });
+
+  it('rejects a body that is not an object', () => {
+    for (const input of [undefined, null, 'text', 42, []]) assert.equal(patch(input).ok, false);
+  });
+
+  it('rejects null on every field', () => {
+    assert.deepEqual(
+      rejected({ firstName: null, lastName: null, gender: null, interestedIn: null, biography: null, birthDate: null }).sort(),
+      ['biography', 'birthDate', 'firstName', 'gender', 'interestedIn', 'lastName'],
+    );
+  });
+
+  it('rejects unknown keys', () => {
+    assert.deepEqual(rejected({ gender: 'man', isComplete: true, 'gender = NULL --': 'x' }), ['isComplete', 'gender = NULL --']);
+  });
+
+  it('rejects an invalid first or last name', () => {
+    assert.deepEqual(rejected({ firstName: '', lastName: 'R2-D2' }), ['firstName', 'lastName']);
+  });
+
+  it('accepts man or woman as Gender, nothing else', () => {
+    assert.equal(patch({ gender: 'man' }).ok, true);
+    for (const gender of ['other', 'Man', '', 1]) assert.deepEqual(rejected({ gender }), ['gender']);
+  });
+
+  describe('interestedIn', () => {
+    it('accepts one or both genders', () => {
+      assert.equal(patch({ interestedIn: ['woman'] }).ok, true);
+      assert.deepEqual(patch({ interestedIn: ['woman', 'man'] }), { ok: true, value: { interestedIn: ['man', 'woman'] } });
+    });
+
+    it('rejects an empty set, duplicates, unknown values and non-arrays', () => {
+      for (const interestedIn of [[], ['man', 'man'], ['robot'], 'man', [1]]) {
+        assert.deepEqual(rejected({ interestedIn }), ['interestedIn']);
+      }
+    });
+  });
+
+  describe('biography', () => {
+    it('accepts 500 characters with line breaks', () => {
+      assert.equal(patch({ biography: `${'é'.repeat(250)}\n${'a'.repeat(249)}` }).ok, true);
+    });
+
+    it('rejects an empty or a 501-character biography', () => {
+      assert.deepEqual(rejected({ biography: '   ' }), ['biography']);
+      assert.deepEqual(rejected({ biography: 'a'.repeat(501) }), ['biography']);
+    });
+
+    it('rejects control characters other than a line break', () => {
+      for (const control of ['\u0000', '\t', '\r', '\u007f', '\u0085']) {
+        assert.deepEqual(rejected({ biography: `a${control}b` }), ['biography']);
+      }
+    });
+
+    it('rejects bidi overrides and isolates', () => {
+      for (const bidi of ['‪', '‮', '⁦', '⁩']) {
+        assert.deepEqual(rejected({ biography: `a${bidi}b` }), ['biography']);
+      }
+    });
+  });
+
+  describe('birthDate', () => {
+    it('accepts an age of exactly 18 and exactly 120', () => {
+      assert.equal(patch({ birthDate: '2008-06-15' }).ok, true);
+      assert.equal(patch({ birthDate: '1905-06-16' }).ok, true);
+    });
+
+    it('rejects an age under 18 or over 120', () => {
+      assert.deepEqual(rejected({ birthDate: '2008-06-16' }), ['birthDate']);
+      assert.deepEqual(rejected({ birthDate: '1905-06-15' }), ['birthDate']);
+    });
+
+    it('rejects an impossible date or another format', () => {
+      for (const birthDate of ['2001-02-29', '2000-13-01', '2000-1-01', '01/02/2000', '2000-01-01T00:00:00Z', '']) {
+        assert.deepEqual(rejected({ birthDate }), ['birthDate']);
+      }
+    });
   });
 });

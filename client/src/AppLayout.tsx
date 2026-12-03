@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { Outlet, useLocation, useNavigate } from 'react-router';
+import type { GateState } from './Access.tsx';
 import { SessionProvider, useSession } from './session.tsx';
 import { Button } from './ui/Button.tsx';
 import { Toast } from './ui/Toast.tsx';
@@ -9,6 +10,7 @@ function Shell() {
   const { state, signOut, reload } = useSession();
   const [loggingOut, setLoggingOut] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
 
   if (state.status === 'loading') return null;
   if (state.status === 'error') {
@@ -33,6 +35,7 @@ function Shell() {
       visitor={state.visitor}
       onLogout={() => void logOut()}
       loggingOut={loggingOut}
+      onboardingGate={location.pathname === '/onboarding' && (location.state as GateState | null)?.gate === true}
       toasts={state.accountDeleted && <Toast defaultOpen title="Your account has been deleted." description="Your username and email are free again." />}
     >
       <Outlet />

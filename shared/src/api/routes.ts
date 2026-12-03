@@ -23,6 +23,8 @@ import type {
   Me,
   PasswordChangeBody,
   PasswordChangeResponse,
+  ProfilePatchBody,
+  ProfilePatchResponse,
 } from './me.ts';
 import type { SessionResponse } from './session.ts';
 
@@ -41,6 +43,7 @@ export type ApiRoutes = RouteMap<{
   'POST /api/auth/password-reset': { body: PasswordResetBody; response: PasswordResetResponse };
   'POST /api/auth/email-change/confirm': { body: EmailChangeConfirmBody; response: EmailChangeConfirmResponse };
   'GET /api/me': { response: Me };
+  'PATCH /api/me': { body: ProfilePatchBody; response: ProfilePatchResponse };
   'PUT /api/me/password': { body: PasswordChangeBody; response: PasswordChangeResponse };
   'PUT /api/me/email': { body: EmailChangeBody; response: EmailChangeResponse };
   'DELETE /api/me/email/pending': { response: Me };

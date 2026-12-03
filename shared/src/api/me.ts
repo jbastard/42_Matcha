@@ -1,4 +1,4 @@
-import type { Gender, Photo, Result } from './common.ts';
+import type { ApiError, Gender, Photo, Result } from './common.ts';
 
 export type Me = {
   id: string;
@@ -20,6 +20,17 @@ export type Me = {
   };
   profileComplete: boolean;
 };
+
+export type ProfilePatchBody = Partial<{
+  firstName: string;
+  lastName: string;
+  gender: Gender;
+  interestedIn: Gender[];
+  biography: string;
+  birthDate: string;
+}>;
+
+export type ProfilePatchResponse = Me | { ok: false; error: ApiError };
 
 export type PasswordChangeBody = { currentPassword: string; newPassword: string };
 export type PasswordChangeResponse = Result;

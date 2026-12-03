@@ -20,6 +20,7 @@ export type AppDeps = {
   mailer: Mailer;
   version: string;
   clientDir: string;
+  testRoutes?: express.Router;
 };
 
 const HEALTH_TIMEOUT_MS = 1000;
@@ -97,7 +98,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-export function createApp({ config, db, logger, mailer, version, clientDir }: AppDeps): express.Express {
+export function createApp({ config, db, logger, mailer, version, clientDir, testRoutes }: AppDeps): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -157,6 +158,7 @@ export function createApp({ config, db, logger, mailer, version, clientDir }: Ap
   api.use('/session', createSessionRouter({ version }));
   api.use('/auth', createAuthRouter({ config, db, logger, mailer, version, limitRate }));
   api.use('/me', createMeRouter({ config, db, logger, mailer, limitRate }));
+  if (testRoutes) api.use('/_test', testRoutes);
   api.use((_req, res) => {
     res.status(404).json(apiError('not_found', 'This API route does not exist.'));
   });

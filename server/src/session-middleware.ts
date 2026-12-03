@@ -54,3 +54,15 @@ export const requireAuth: RequestHandler = (req, res, next) => {
   }
   next();
 };
+
+export const requireComplete: RequestHandler = (req, res, next) => {
+  if (!req.session) {
+    res.status(401).json(apiError('unauthenticated', 'You need to log in.'));
+    return;
+  }
+  if (!req.session.user.profileComplete) {
+    res.status(403).json(apiError('profile_incomplete', 'Complete your profile to browse, search and chat.'));
+    return;
+  }
+  next();
+};

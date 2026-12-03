@@ -1,52 +1,63 @@
-import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import type { Me } from '@matcha/shared/api/me.ts';
-import { validateDeleteAccount, validateEmailChange, validatePasswordChange } from '@matcha/shared/validation.ts';
+import { validateDeleteAccount, validateEmailChange, validatePasswordChange, validateProfilePatch } from '@matcha/shared/validation.ts';
 import { api, request } from '../api.ts';
+import { ME_KEY, useMe, useUpdateMe } from '../me.ts';
 import { useSession } from '../session.tsx';
-import { SettingsScreen, type EmailChangeValues, type PasswordChangeValues } from '../screens/SettingsScreen.tsx';
+import { SettingsScreen, type AccountValues, type EmailChangeValues, type PasswordChangeValues } from '../screens/SettingsScreen.tsx';
 import { PageTitle } from '../screens/parts.tsx';
 import { ErrorState } from '../ui/ErrorState.tsx';
 import { Loading, TextSkeleton } from '../ui/Skeleton.tsx';
 import type { FieldErrors } from '../ui/types.ts';
+import { GENERIC_ERROR, waitText } from './errors.ts';
 
-const GENERIC_ERROR = 'Something went wrong on our side. Please try again.';
-const SECONDS_PER_MINUTE = 60;
+type AccountState = { done: boolean; errors: FieldErrors<keyof AccountValues>; formError?: string };
 
 type PasswordState = { submitting: boolean; done: boolean; errors: FieldErrors<keyof PasswordChangeValues>; formError?: string; attempt: number };
 
 type EmailState = { submitting: boolean; cancelling: boolean; errors: FieldErrors<keyof EmailChangeValues>; formError?: string; attempt: number };
 
-function waitText(response: Response): string {
-  const minutes = Math.max(1, Math.ceil(Number(response.headers.get('Retry-After')) / SECONDS_PER_MINUTE));
-  return `Too many attempts. Try again in ${minutes === 1 ? '1 minute' : `${minutes} minutes`}.`;
+function retryAfter(response: Response): number {
+  return Number(response.headers.get('Retry-After'));
 }
 
 type DeletionState = { submitting: boolean; errors: FieldErrors<'currentPassword'>; formError?: string; attempt: number };
 
 export function SettingsPage() {
   const { dropDeletedAccount } = useSession();
-  const [me, setMe] = useState<Me | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const updateMe = useUpdateMe();
+  const [account, setAccount] = useState<AccountState>({ done: false, errors: {} });
   const [email, setEmail] = useState<EmailState>({ submitting: false, cancelling: false, errors: {}, attempt: 0 });
   const [password, setPassword] = useState<PasswordState>({ submitting: false, done: false, errors: {}, attempt: 0 });
 
   const [deletion, setDeletion] = useState<DeletionState>({ submitting: false, errors: {}, attempt: 0 });
 
-  useEffect(() => {
-    let current = true;
-    api('GET /api/me').then(
-      (loaded) => current && setMe(loaded),
-      () => current && setFailed(true),
-    );
-    return () => {
-      current = false;
-    };
-  }, [attempt]);
+  function setMe(updated: Me) {
+    queryClient.setQueryData(ME_KEY, updated);
+  }
 
-  function retry() {
-    setFailed(false);
-    setAttempt((value) => value + 1);
+  async function changeNames(values: AccountValues) {
+    const parsed = validateProfilePatch(values, new Date());
+    if (!parsed.ok) {
+      setAccount({ done: false, errors: parsed.fields });
+      return;
+    }
+    setAccount({ done: false, errors: {} });
+    try {
+      const update = await updateMe.mutateAsync(parsed.value);
+      if (update.ok) {
+        setAccount({ done: true, errors: {} });
+        return;
+      }
+      const { code, fields, message } = update.error;
+      if (code === 'rate_limited') setAccount({ done: false, errors: {}, formError: waitText(update.retryAfter) });
+      else setAccount({ done: false, errors: fields ?? {}, formError: fields ? undefined : message });
+    } catch {
+      setAccount({ done: false, errors: {}, formError: GENERIC_ERROR });
+    }
   }
 
   async function changeEmail(values: EmailChangeValues) {
@@ -65,7 +76,7 @@ export function SettingsPage() {
       }
       const { code, fields, message } = payload.error;
       const errors = code === 'wrong_password' ? { currentPassword: fields?.currentPassword } : code === 'validation_failed' ? { email: fields?.email } : {};
-      const formError = code === 'rate_limited' ? waitText(response) : Object.keys(errors).length === 0 ? message : undefined;
+      const formError = code === 'rate_limited' ? waitText(retryAfter(response)) : Object.keys(errors).length === 0 ? message : undefined;
       setEmail((state) => ({ ...state, submitting: false, errors, formError }));
     } catch {
       setEmail((state) => ({ ...state, submitting: false, formError: GENERIC_ERROR }));
@@ -98,7 +109,7 @@ export function SettingsPage() {
       }
       const { code, fields, message } = payload.error;
       const errors = code === 'wrong_password' ? { currentPassword: fields?.currentPassword } : code === 'validation_failed' ? { newPassword: fields?.newPassword } : {};
-      const formError = code === 'rate_limited' ? waitText(response) : Object.keys(errors).length === 0 ? message : undefined;
+      const formError = code === 'rate_limited' ? waitText(retryAfter(response)) : Object.keys(errors).length === 0 ? message : undefined;
       setPassword((state) => ({ ...state, submitting: false, errors, formError }));
     } catch {
       setPassword((state) => ({ ...state, submitting: false, formError: GENERIC_ERROR }));
@@ -120,15 +131,15 @@ export function SettingsPage() {
       }
       const { code, fields, message } = payload.error;
       const errors = code === 'wrong_password' ? { currentPassword: fields?.currentPassword } : {};
-      const formError = code === 'rate_limited' ? waitText(response) : Object.keys(errors).length === 0 ? message : undefined;
+      const formError = code === 'rate_limited' ? waitText(retryAfter(response)) : Object.keys(errors).length === 0 ? message : undefined;
       setDeletion((state) => ({ ...state, submitting: false, errors, formError }));
     } catch {
       setDeletion((state) => ({ ...state, submitting: false, formError: GENERIC_ERROR }));
     }
   }
 
-  if (failed) return <ErrorState message="We could not load your settings." onRetry={retry} />;
-  if (me === null) {
+  if (me.isError) return <ErrorState message="We could not load your settings." onRetry={() => void me.refetch()} retrying={me.isFetching} />;
+  if (me.data === undefined) {
     return (
       <Loading label="Loading your settings" className="mx-auto flex w-full max-w-prose flex-col gap-md">
         <PageTitle title="Settings" />
@@ -139,7 +150,14 @@ export function SettingsPage() {
   return (
     <SettingsScreen
       key={`${email.attempt}-${password.attempt}`}
-      me={me}
+      me={me.data}
+      account={{
+        onSubmit: (values) => void changeNames(values),
+        submitting: updateMe.isPending,
+        errors: account.errors,
+        formError: account.formError,
+        done: account.done,
+      }}
       emailChange={{
         onSubmit: (values) => void changeEmail(values),
         onCancelPending: () => void cancelPendingEmail(),

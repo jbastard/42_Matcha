@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +10,14 @@ import { silentLogger } from '../test/app.ts';
 import { testConfig } from '../test/config.ts';
 
 const FIXTURES = join(import.meta.dirname, '../test/fixtures/migrations');
+const MIGRATIONS = join(import.meta.dirname, '../migrations');
+
+async function scopedDb(admin: Db, schema: string): Promise<Db> {
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  const scoped = new URL(testConfig().databaseUrl);
+  scoped.searchParams.set('options', `-c search_path=${schema},public`);
+  return createDb(scoped.href, silentLogger);
+}
 
 describe('migrate', () => {
   const schema = `migrate_test_${randomUUID().replaceAll('-', '')}`;
@@ -15,12 +25,8 @@ describe('migrate', () => {
   let db: Db;
 
   before(async () => {
-    const { databaseUrl } = testConfig();
-    admin = createDb(databaseUrl, silentLogger);
-    await admin.query(`CREATE SCHEMA ${schema}`);
-    const scoped = new URL(databaseUrl);
-    scoped.searchParams.set('options', `-c search_path=${schema}`);
-    db = createDb(scoped.href, silentLogger);
+    admin = createDb(testConfig().databaseUrl, silentLogger);
+    db = await scopedDb(admin, schema);
   });
 
   after(async () => {
@@ -38,5 +44,38 @@ describe('migrate', () => {
   it('does nothing on a second run', async () => {
     assert.deepEqual(await migrate(db, silentLogger, FIXTURES), []);
     assert.deepEqual(await db.one('SELECT count(*)::int AS rows FROM fixture'), { rows: 1 });
+  });
+});
+
+describe('profiles migration', () => {
+  const schema = `migrate_test_${randomUUID().replaceAll('-', '')}`;
+  let admin: Db;
+  let db: Db;
+  let accountsOnly: string;
+
+  before(async () => {
+    admin = createDb(testConfig().databaseUrl, silentLogger);
+    db = await scopedDb(admin, schema);
+    accountsOnly = await mkdtemp(join(tmpdir(), 'matcha-migrations-'));
+    await copyFile(join(MIGRATIONS, '0001_accounts.sql'), join(accountsOnly, '0001_accounts.sql'));
+  });
+
+  after(async () => {
+    await rm(accountsOnly, { recursive: true });
+    await db.end();
+    await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+    await admin.end();
+  });
+
+  it('gives every accounts-slice user an empty profile', async () => {
+    await migrate(db, silentLogger, accountsOnly);
+    const { id } = (await db.one<{ id: string }>(
+      "INSERT INTO users (username, email, first_name, last_name) VALUES ('before_profiles', 'before@example.test', 'Ada', 'Lovelace') RETURNING id",
+    ))!;
+
+    assert.deepEqual(await migrate(db, silentLogger, MIGRATIONS), ['0002_profiles.sql']);
+    assert.deepEqual(await db.many('SELECT user_id, gender, seeks_men, seeks_women, is_complete FROM profiles'), [
+      { user_id: id, gender: null, seeks_men: true, seeks_women: true, is_complete: false },
+    ]);
   });
 });
