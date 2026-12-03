@@ -68,7 +68,7 @@ Each route has one access level, enforced by the router before rendering (and by
 | Forgot password | `/forgot-password` | public | form, sent (same message whether or not the email exists) | R-AUTH-05 |
 | Reset password | `/reset-password?token=` | any | form, done, invalid or expired | R-AUTH-05 |
 | Confirm email change | `/confirm-email?token=` | any | confirming, confirmed, invalid or expired, address taken meanwhile | R-PROF-03 |
-| Onboarding | `/onboarding` | auth | step 1 about you (birth date, gender, Interested in, bio), step 2 Interest Tags, step 3 photos and Profile Picture, step 4 location (consent asked, or refused then entered by hand) | R-PROF-01, R-PROF-07, R-PROF-08 |
+| Onboarding | `/onboarding` | auth | step 1 about you (birth date, gender, Interested in, bio), step 2 Interest Tags, step 3 photos and Profile Picture, step 4 location (consent asked, or refused then entered by hand), ending with Finish, enabled once a Location is set: it opens Discover, or returns to the first incomplete step with a message | R-PROF-01, R-PROF-07, R-PROF-08 |
 | Discover | `/discover` | complete | suggestions, loading, empty (filters too narrow), error | R-BROW-01..06 |
 | Search | `/search` | complete | criteria, results, loading, no results, error | R-SRCH-01, R-SRCH-02 |
 | Profile view | `/profiles/:id` | complete | no relation, crushed you, you crushed, connected, viewer has no Profile Picture (Crush disabled with a link to add one), unavailable, loading | R-VIEW-01..10 |
