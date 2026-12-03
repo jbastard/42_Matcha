@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { validateProfilePatch, validateTags } from '@matcha/shared/validation.ts';
 import { ApiProtocolError } from '../api.ts';
+import { useLocationSection } from '../location.ts';
 import {
   useChooseProfilePicture,
   useDeletePhoto,
@@ -28,6 +29,7 @@ export function OnboardingPage() {
   const uploadPhoto = useUploadPhoto();
   const deletePhoto = useDeletePhoto();
   const chooseProfilePicture = useChooseProfilePicture();
+  const location = useLocationSection();
   const [photoError, setPhotoError] = useState<string>();
   const [step, setStep] = useState<OnboardingStep>(1);
   const [aboutErrors, setAboutErrors] = useState<FieldErrors<keyof AboutValues>>({});
@@ -138,7 +140,7 @@ export function OnboardingPage() {
         uploading: uploadPhoto.isPending,
         error: photoError,
       }}
-      location={{ onUseDevice: () => {}, onSearch: () => {}, onPick: () => {} }}
+      location={location}
       saving={updateMe.isPending || updateTags.isPending}
       aboutErrors={aboutErrors}
       tagsError={tagsError}

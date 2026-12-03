@@ -20,6 +20,10 @@ import type {
   DeleteAccountResponse,
   EmailChangeBody,
   EmailChangeResponse,
+  LocationBody,
+  LocationResponse,
+  LocationSearchQuery,
+  LocationSearchResponse,
   Me,
   PasswordChangeBody,
   PasswordChangeResponse,
@@ -55,6 +59,8 @@ export type ApiRoutes = RouteMap<{
   'POST /api/me/photos': { body: FormData; response: PhotoUploadResponse };
   'DELETE /api/me/photos/:id': { params: { id: string }; response: Me };
   'PUT /api/me/profile-picture': { body: ProfilePictureBody; response: Me };
+  'GET /api/locations/search': { query: LocationSearchQuery; response: LocationSearchResponse };
+  'PUT /api/me/location': { body: LocationBody; response: LocationResponse };
   'PUT /api/me/password': { body: PasswordChangeBody; response: PasswordChangeResponse };
   'PUT /api/me/email': { body: EmailChangeBody; response: EmailChangeResponse };
   'DELETE /api/me/email/pending': { response: Me };

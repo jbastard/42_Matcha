@@ -1,11 +1,14 @@
 import compression from 'compression';
 import express, { type ErrorRequestHandler, type Request, type RequestHandler } from 'express';
+import { ipKeyGenerator } from 'express-rate-limit';
 import helmet from 'helmet';
 import type { HealthResponse } from '@matcha/shared/api/common.ts';
 import { apiError } from './api.ts';
 import { createAuthRouter } from './auth-routes.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
+import { createGeocoder } from './geocoder.ts';
+import { createLocationsRouter } from './locations-routes.ts';
 import type { Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
 import { createMeRouter } from './me-routes.ts';
@@ -28,6 +31,7 @@ export type AppDeps = {
 
 const HEALTH_TIMEOUT_MS = 1000;
 const GLOBAL_RATE_WINDOW_MS = 60_000;
+const GEOCODING_RATE_WINDOW_MS = 60_000;
 const JSON_BODY_LIMIT = '16kb';
 const SAFE_METHODS = ['GET', 'HEAD'];
 const UPLOAD_PATH = '/me/photos';
@@ -161,9 +165,16 @@ export function createApp({ config, db, logger, mailer, version, clientDir, test
   api.use(express.json({ limit: JSON_BODY_LIMIT }));
   api.use(loadSession(db));
   const photos = createPhotoStorage(config.uploadsDir);
+  const geocoder = createGeocoder({ db, logger, nominatim: config.nominatim, version });
+  const limitGeocoding = limitRate({
+    limit: config.rateLimits.geocoding,
+    windowMs: GEOCODING_RATE_WINDOW_MS,
+    key: (req) => (req.session ? `geocoding|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
+  });
   api.use('/session', createSessionRouter({ version }));
   api.use('/auth', createAuthRouter({ config, db, logger, mailer, version, limitRate }));
-  api.use('/me', createMeRouter({ config, db, logger, mailer, photos, limitRate }));
+  api.use('/me', createMeRouter({ config, db, logger, mailer, photos, geocoder, limitRate, limitGeocoding }));
+  api.use('/locations', createLocationsRouter({ geocoder, limitGeocoding }));
   api.use('/tags', createTagsRouter({ config, db, limitRate }));
   api.use('/photos', createPhotosRouter({ db, storage: photos }));
   if (testRoutes) api.use('/_test', testRoutes);

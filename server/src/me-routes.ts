@@ -2,18 +2,28 @@ import { Router, type Request, type RequestHandler, type Response } from 'expres
 import { ipKeyGenerator } from 'express-rate-limit';
 import multer from 'multer';
 import type { Me } from '@matcha/shared/api/me.ts';
-import { isUuid, validateDeleteAccount, validateEmailChange, validatePasswordChange, validateProfilePatch, validateProfilePicture, validateTags } from '@matcha/shared/validation.ts';
+import {
+  isUuid,
+  validateDeleteAccount,
+  validateEmailChange,
+  validateLocation,
+  validatePasswordChange,
+  validateProfilePatch,
+  validateProfilePicture,
+  validateTags,
+} from '@matcha/shared/validation.ts';
 import { apiError, businessFailure, invalidRequest, type ApiHandler } from './api.ts';
 import type { Config } from './config.ts';
 import { now } from './clock.ts';
 import type { Db } from './db.ts';
+import type { Geocoder } from './geocoder.ts';
 import type { Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
 import { deleteTokensOf, issueToken } from './one-time-tokens.ts';
 import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPassword } from './password.ts';
 import { reencodePhoto, type PhotoStorage } from './photo-storage.ts';
 import { deletePhoto, insertPhoto, MAX_PHOTOS, photoIdsOf, setProfilePicture } from './photos.ts';
-import { findProfile, recomputeCompleteness, updateProfile } from './profiles.ts';
+import { findProfile, recomputeCompleteness, setLocation, updateProfile } from './profiles.ts';
 import type { createRateLimiter } from './rate-limit.ts';
 import { clearSessionCookie, requireAuth, type RequestSession } from './session-middleware.ts';
 import { deleteSessionsOf } from './sessions.ts';
@@ -47,7 +57,9 @@ type MeDeps = {
   logger: Logger;
   mailer: Mailer;
   photos: PhotoStorage;
+  geocoder: Geocoder;
   limitRate: ReturnType<typeof createRateLimiter>;
+  limitGeocoding: RequestHandler;
 };
 
 export async function meOf(db: Db, userId: string): Promise<Me | null> {
@@ -62,7 +74,7 @@ function unauthenticated(res: Response): void {
   res.status(401).json(apiError('unauthenticated', 'You need to log in.'));
 }
 
-export function createMeRouter({ config, db, logger, mailer, photos, limitRate }: MeDeps): Router {
+export function createMeRouter({ config, db, logger, mailer, photos, geocoder, limitRate, limitGeocoding }: MeDeps): Router {
   const router = Router();
 
   const limitSensitiveAccount = limitRate({
@@ -256,6 +268,38 @@ export function createMeRouter({ config, db, logger, mailer, photos, limitRate }
     res.json(me);
   };
 
+  const updateLocation: ApiHandler<'PUT /api/me/location'> = async (req, res) => {
+    const session = req.session;
+    if (!session) {
+      unauthenticated(res);
+      return;
+    }
+    const parsed = validateLocation(req.body);
+    if (!parsed.ok) {
+      res.status(400).json(invalidRequest(parsed.fields));
+      return;
+    }
+    const place = await geocoder.reverse(parsed.value.lat, parsed.value.lng);
+    if (!place.ok) {
+      res.json(
+        place.code === 'location_unknown'
+          ? businessFailure('location_unknown', 'We could not find a city at this place. Search for it by hand.')
+          : businessFailure('geocoding_unavailable', 'Location search is unavailable, try again.'),
+      );
+      return;
+    }
+    await db.transaction(async (tx) => {
+      await setLocation(tx, session.user.id, parsed.value, place.label, now());
+      await recomputeCompleteness(tx, session.user.id);
+    });
+    const me = await meOf(db, session.user.id);
+    if (me === null) {
+      unauthenticated(res);
+      return;
+    }
+    res.json({ ok: true, me });
+  };
+
   const changePassword: ApiHandler<'PUT /api/me/password'> = async (req, res) => {
     const session = req.session;
     if (!session) {
@@ -387,6 +431,7 @@ export function createMeRouter({ config, db, logger, mailer, photos, limitRate }
   router.post('/photos', requireAuth, limitUpload, receivePhoto, uploadPhoto);
   router.delete('/photos/:id', requireAuth, limitProfileWrites, removePhoto);
   router.put('/profile-picture', requireAuth, limitProfileWrites, chooseProfilePicture);
+  router.put('/location', requireAuth, limitGeocoding, updateLocation);
   router.put('/password', requireAuth, limitSensitiveAccount, changePassword);
   return router;
 }

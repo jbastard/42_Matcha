@@ -1,5 +1,5 @@
 import type { Gender, Photo } from '@matcha/shared/api/common.ts';
-import type { Me, ProfilePatchBody } from '@matcha/shared/api/me.ts';
+import type { LocationBody, Me, ProfilePatchBody } from '@matcha/shared/api/me.ts';
 import type { Queries } from './db.ts';
 import { photoUrl } from './photos.ts';
 
@@ -47,6 +47,15 @@ export async function updateProfile(tx: Queries, userId: string, patch: ProfileP
   }
   await updateRow(tx, 'users', 'id', userId, userAssignments);
   await updateRow(tx, 'profiles', 'user_id', userId, profileAssignments);
+}
+
+export async function setLocation(tx: Queries, userId: string, { source, lat, lng }: LocationBody, label: string, at: Date): Promise<void> {
+  await tx.query(
+    `UPDATE profiles SET location = ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography,
+       location_label = $4, location_source = $5, location_updated_at = $6
+     WHERE user_id = $1`,
+    [userId, lng, lat, label, source, at],
+  );
 }
 
 export async function recomputeCompleteness(tx: Queries, userId: string): Promise<void> {

@@ -3,6 +3,9 @@ import type { Gender } from './api/common.ts';
 import type {
   DeleteAccountBody,
   EmailChangeBody,
+  LocationBody,
+  LocationSearchQuery,
+  LocationSource,
   PasswordChangeBody,
   ProfilePatchBody,
   ProfilePictureBody,
@@ -29,6 +32,9 @@ const MIN_AGE = 18;
 const MAX_AGE = 120;
 const TAG = /^[a-z0-9-]{2,30}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LOCATION_QUERY_MIN_LENGTH = 2;
+const LOCATION_QUERY_MAX_LENGTH = 200;
+const LOCATION_SOURCES: readonly LocationSource[] = ['gps', 'manual'];
 export const MAX_TAGS = 10;
 
 type Rule = (value: string) => string | null;
@@ -245,4 +251,33 @@ export function validateTagPrefix(input: unknown): Validation<TagSuggestionsQuer
     { prefix: (value) => (TAG.test(value) ? null : 'Type 2 to 30 lowercase letters, digits or hyphens.') },
     { prefix: normaliseTag },
   );
+}
+
+function locationQuery(value: string): string | null {
+  const size = length(value);
+  if (size < LOCATION_QUERY_MIN_LENGTH || size > LOCATION_QUERY_MAX_LENGTH) {
+    return `Type ${LOCATION_QUERY_MIN_LENGTH} to ${LOCATION_QUERY_MAX_LENGTH} characters.`;
+  }
+  return freeText(value, { lineBreaks: false }) ? null : 'Remove the control or direction characters.';
+}
+
+export function validateLocationQuery(input: unknown): Validation<LocationSearchQuery> {
+  return validateFields<LocationSearchQuery>(input, { q: locationQuery });
+}
+
+function coordinate(raw: unknown, limit: number): number | null {
+  return typeof raw === 'number' && Number.isFinite(raw) && Math.abs(raw) <= limit ? raw : null;
+}
+
+export function validateLocation(input: unknown): Validation<LocationBody> {
+  const body = typeof input === 'object' && input !== null && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  const source = LOCATION_SOURCES.find((candidate) => candidate === body.source);
+  const lat = coordinate(body.lat, 90);
+  const lng = coordinate(body.lng, 180);
+  const fields: Record<string, string> = {};
+  if (source === undefined) fields.source = 'Choose gps or manual.';
+  if (lat === null) fields.lat = 'Send a latitude between -90 and 90.';
+  if (lng === null) fields.lng = 'Send a longitude between -180 and 180.';
+  if (source === undefined || lat === null || lng === null) return { ok: false, fields };
+  return { ok: true, value: { source, lat, lng } };
 }

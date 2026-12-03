@@ -140,7 +140,8 @@ export function LocationSection({
   error,
   initialQuery = '',
 }: LocationProps) {
-  const [manual, setManual] = useState(deviceRefused || candidates != null);
+  const [manualChosen, setManual] = useState(false);
+  const manual = manualChosen || deviceRefused || candidates != null;
   const [query, setQuery] = useState(initialQuery);
 
   function search(event: FormEvent) {

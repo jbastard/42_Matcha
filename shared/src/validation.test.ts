@@ -5,6 +5,8 @@ import {
   normalise,
   normaliseTag,
   validateEmailChange,
+  validateLocation,
+  validateLocationQuery,
   validateLogin,
   validateProfilePatch,
   validateProfilePicture,
@@ -467,5 +469,58 @@ describe('validateProfilePicture', () => {
     for (const input of [{}, { photoId: 42 }, { photoId: 'nope' }, { photoId: "1' OR '1'='1" }]) {
       assert.equal(validateProfilePicture(input).ok, false, JSON.stringify(input));
     }
+  });
+});
+
+describe('validateLocationQuery', () => {
+  it('accepts 2 to 200 characters, trimmed', () => {
+    assert.deepEqual(validateLocationQuery({ q: '  Le Havre ' }), { ok: true, value: { q: 'Le Havre' } });
+    assert.ok(validateLocationQuery({ q: 'x'.repeat(200) }).ok);
+  });
+
+  it('rejects a missing, short, long or control-character query', () => {
+    for (const input of [{}, { q: 'x' }, { q: '  x  ' }, { q: 'x'.repeat(201) }, { q: 'Par\u0000is' }, { q: 'Paris\u202E' }, { q: ['Paris'] }]) {
+      const result = validateLocationQuery(input);
+      assert.ok(!result.ok, JSON.stringify(input));
+      assert.deepEqual(Object.keys(result.fields), ['q']);
+    }
+  });
+});
+
+describe('validateLocation', () => {
+  it('accepts a source and coordinates in range, ignoring other fields', () => {
+    assert.deepEqual(validateLocation({ source: 'gps', lat: -90, lng: 180, label: 'Anywhere' }), {
+      ok: true,
+      value: { source: 'gps', lat: -90, lng: 180 },
+    });
+    assert.ok(validateLocation({ source: 'manual', lat: 48.8838, lng: -2.3215 }).ok);
+  });
+
+  it('rejects out-of-range, non-finite or non-number coordinates', () => {
+    for (const [lat, lng] of [
+      [90.0001, 0],
+      [-91, 0],
+      [0, 180.5],
+      [0, -181],
+      ['48.8', 2.3],
+      [null, 2.3],
+      [Number.NaN, 2.3],
+      [48.8, Number.POSITIVE_INFINITY],
+    ]) {
+      const result = validateLocation({ source: 'gps', lat, lng });
+      assert.ok(!result.ok, `${lat}, ${lng}`);
+      assert.ok(Object.keys(result.fields).every((field) => field === 'lat' || field === 'lng'));
+    }
+  });
+
+  it('rejects a source other than gps or manual', () => {
+    const result = validateLocation({ source: 'ip', lat: 1, lng: 1 });
+    assert.ok(!result.ok);
+    assert.deepEqual(Object.keys(result.fields), ['source']);
+  });
+
+  it('rejects a body that is not an object', () => {
+    assert.ok(!validateLocation(null).ok);
+    assert.ok(!validateLocation([1, 2]).ok);
   });
 });

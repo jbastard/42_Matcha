@@ -15,7 +15,7 @@ export function useMe() {
   return useQuery({ queryKey: ME_KEY, queryFn: () => api('GET /api/me') });
 }
 
-function useProfileMutation<Body>(write: ProfileWrite<Body>) {
+export function useProfileMutation<Body>(write: ProfileWrite<Body>) {
   const queryClient = useQueryClient();
   const { state, refresh } = useSession();
   const user = state.status === 'ready' && state.visitor.state !== 'logged-out' ? state.visitor.user : null;

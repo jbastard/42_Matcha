@@ -15,7 +15,7 @@ export type Me = {
     birthDate: string | null;
     tags: string[];
     photos: Photo[];
-    location: { label: string; source: 'gps' | 'manual'; updatedAt: string } | null;
+    location: { label: string; source: LocationSource; updatedAt: string } | null;
     popularityScore: number;
   };
   profileComplete: boolean;
@@ -41,6 +41,13 @@ export type TagSuggestionsResponse = string[] | { ok: false; error: ApiError };
 export type PhotoUploadResponse = Result<{ me: Me }>;
 
 export type ProfilePictureBody = { photoId: string };
+
+export type LocationSource = 'gps' | 'manual';
+export type LocationCandidate = { label: string; lat: number; lng: number };
+export type LocationSearchQuery = { q: string };
+export type LocationSearchResponse = Result<{ candidates: LocationCandidate[] }>;
+export type LocationBody = { source: LocationSource; lat: number; lng: number };
+export type LocationResponse = Result<{ me: Me }>;
 
 export type PasswordChangeBody = { currentPassword: string; newPassword: string };
 export type PasswordChangeResponse = Result;
