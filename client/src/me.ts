@@ -76,10 +76,7 @@ export function useTagSuggestions(query: string): string[] {
   const prefix = parsed.ok ? parsed.value.prefix : '';
   const suggestions = useQuery({
     queryKey: ['tags', prefix],
-    queryFn: async () => {
-      const found = await api('GET /api/tags', { prefix });
-      return Array.isArray(found) ? found : [];
-    },
+    queryFn: () => api('GET /api/tags', { prefix }),
     enabled: parsed.ok,
     placeholderData: (previous) => previous,
   });

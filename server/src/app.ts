@@ -1,6 +1,5 @@
 import compression from 'compression';
 import express, { type ErrorRequestHandler, type Request, type RequestHandler } from 'express';
-import { ipKeyGenerator } from 'express-rate-limit';
 import helmet from 'helmet';
 import type { HealthResponse } from '@matcha/shared/api/common.ts';
 import { apiError } from './api.ts';
@@ -14,7 +13,7 @@ import type { Mailer } from './mailer.ts';
 import { createMeRouter } from './me-routes.ts';
 import { createPhotoStorage } from './photo-storage.ts';
 import { createPhotosRouter } from './photos-routes.ts';
-import { createRateLimiter } from './rate-limit.ts';
+import { createRateLimiter, perUser } from './rate-limit.ts';
 import { loadSession } from './session-middleware.ts';
 import { createSessionRouter } from './session-routes.ts';
 import { createTagsRouter } from './tags-routes.ts';
@@ -169,7 +168,7 @@ export function createApp({ config, db, logger, mailer, version, clientDir, test
   const limitGeocoding = limitRate({
     limit: config.rateLimits.geocoding,
     windowMs: GEOCODING_RATE_WINDOW_MS,
-    key: (req) => (req.session ? `geocoding|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
+    key: perUser('geocoding'),
   });
   api.use('/session', createSessionRouter({ version }));
   api.use('/auth', createAuthRouter({ config, db, logger, mailer, version, limitRate }));

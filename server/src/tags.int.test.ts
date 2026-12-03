@@ -146,21 +146,21 @@ describe('Interest Tags', () => {
       assert.deepEqual(await suggestions(cookie, 'zz'), []);
     });
 
-    it('answers validation_failed for a 1-character prefix, LIKE wildcards and SQL payloads, and changes no data', async () => {
+    it('answers 400 invalid_request for a 1-character prefix, LIKE wildcards and SQL payloads, and changes no data', async () => {
       const { cookie } = await loggedIn();
       await putTags(cookie, { tags: ['vegan', 'vegetables'] });
       const before = await tagCount();
       const payloads = ['v', '%', 've%', '_e', '\\', "ve'", "' OR '1'='1", 've/*', "'; DELETE FROM tags; --", "ve' UNION SELECT email FROM users --"];
       for (const prefix of payloads) {
         const response = await suggest(cookie, prefix);
-        assert.equal(response.status, 200, prefix);
-        const body = (await response.json()) as BusinessFailure;
-        assert.equal(body.ok, false, prefix);
-        assert.equal(body.error.code, 'validation_failed', prefix);
+        assert.equal(response.status, 400, prefix);
+        const body = (await response.json()) as ProtocolError;
+        assert.equal(body.error.code, 'invalid_request', prefix);
         assert.deepEqual(Object.keys(body.error.fields ?? {}), ['prefix'], prefix);
       }
-      const missing = (await (await getJson(app, '/api/tags', asCookie(cookie))).json()) as BusinessFailure;
-      assert.equal(missing.error.code, 'validation_failed');
+      const missing = await getJson(app, '/api/tags', asCookie(cookie));
+      assert.equal(missing.status, 400);
+      assert.equal(((await missing.json()) as ProtocolError).error.code, 'invalid_request');
       assert.equal(await tagCount(), before);
       assert.deepEqual(await tagsOf(cookie), ['vegan', 'vegetables']);
     });

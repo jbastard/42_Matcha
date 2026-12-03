@@ -1,5 +1,5 @@
 import type { Gender, Photo } from '@matcha/shared/api/common.ts';
-import type { LocationBody, Me, ProfilePatchBody } from '@matcha/shared/api/me.ts';
+import type { LocationBody, LocationSource, Me, ProfilePatchBody } from '@matcha/shared/api/me.ts';
 import type { Queries } from './db.ts';
 import { photoUrl } from './photos.ts';
 
@@ -18,6 +18,10 @@ const USER_COLUMNS: Record<'firstName' | 'lastName', UserColumn> = {
 };
 
 export type Profile = Me['profile'] & { complete: boolean };
+
+export async function lockProfile(tx: Queries, userId: string): Promise<void> {
+  await tx.query('SELECT 1 FROM profiles WHERE user_id = $1 FOR UPDATE', [userId]);
+}
 
 export async function insertEmptyProfile(tx: Queries, userId: string): Promise<void> {
   await tx.query('INSERT INTO profiles (user_id) VALUES ($1)', [userId]);
@@ -77,7 +81,7 @@ export async function findProfile(tx: Queries, userId: string): Promise<Profile 
     biography: string | null;
     birth_date: string | null;
     location_label: string | null;
-    location_source: 'gps' | 'manual' | null;
+    location_source: LocationSource | null;
     location_updated_at: Date | null;
     popularity_score: number;
     is_complete: boolean;

@@ -1,11 +1,10 @@
-import { MAX_TAGS } from '@matcha/shared/validation.ts';
 import type { Queries } from './db.ts';
+import { lockProfile } from './profiles.ts';
 
 const MAX_SUGGESTIONS = 10;
 
 export async function replaceTags(tx: Queries, userId: string, names: string[]): Promise<void> {
-  if (names.length < 1 || names.length > MAX_TAGS) throw new Error(`A profile holds 1 to ${MAX_TAGS} tags, got ${names.length}`);
-  await tx.query('SELECT 1 FROM profiles WHERE user_id = $1 FOR UPDATE', [userId]);
+  await lockProfile(tx, userId);
   await tx.query('INSERT INTO tags (name) SELECT unnest($1::text[]) ON CONFLICT (name) DO NOTHING', [names]);
   await tx.query('DELETE FROM profile_tags WHERE user_id = $1', [userId]);
   await tx.query('INSERT INTO profile_tags (user_id, tag_id) SELECT $1, id FROM tags WHERE name = ANY($2::text[])', [userId, names]);

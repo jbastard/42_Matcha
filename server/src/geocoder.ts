@@ -11,6 +11,8 @@ const MAX_CANDIDATES = 5;
 const NEIGHBOURHOOD_KEYS = ['suburb', 'neighbourhood', 'quarter', 'city_district'];
 const CITY_KEYS = ['city', 'town', 'village', 'municipality'];
 
+export const GEOCODING_UNAVAILABLE_MESSAGE = 'Location search is unavailable, try again.';
+
 type Kind = 'reverse' | 'search';
 
 export type ReverseResult = { ok: true; label: string } | { ok: false; code: 'geocoding_unavailable' | 'location_unknown' };
@@ -78,12 +80,12 @@ export function createGeocoder({ db, logger, nominatim, version }: GeocoderDeps)
         signal: AbortSignal.timeout(Math.max(1, Math.ceil(deadline - performance.now()))),
       });
       if (!response.ok) {
-        logger.warn('Geocoding failed', { path, status: response.status });
+        logger.info('Geocoding failed', { route: path, reason: `HTTP ${response.status}` });
         return null;
       }
       return await response.json();
     } catch (error) {
-      logger.warn('Geocoding failed', { path, error: error instanceof Error ? error.message : String(error) });
+      logger.info('Geocoding failed', { route: path, reason: error instanceof Error ? error.message : String(error) });
       return null;
     }
   }

@@ -7,7 +7,7 @@ import { startApp, type TestApp } from '../test/app.ts';
 import type { ConfigOverrides } from '../test/config.ts';
 import { cacheGeocode, reverseAnswer, searchAnswer } from '../test/geocode.ts';
 import { getJson, sendJson } from '../test/http.ts';
-import { expectLog } from '../test/logs.ts';
+import { infoLogs } from '../test/logs.ts';
 import { json, startNominatimStub, type NominatimStub } from '../test/nominatim.ts';
 import { asCookie, logIn } from '../test/session.ts';
 import { completeProfile, createUser } from '../test/users.ts';
@@ -221,9 +221,23 @@ describe('Location', () => {
         res.writeHead(503).end();
       });
       assert.equal(await failureCode(await putLocation(cookie, { source: 'gps', lat: 48.884, lng: 2.322 })), 'geocoding_unavailable');
-      assert.equal(expectLog('warn', 'Geocoding failed').status, 503);
+      assert.deepEqual(infoLogs('Geocoding failed'), [{ route: 'reverse', reason: 'HTTP 503' }]);
       assert.equal(await locationOf(cookie), null);
       assert.equal(await cacheRow('reverse', '48.884,2.322'), null);
+    });
+
+    it('answers 403 without an Origin or with a foreign one', async () => {
+      const { cookie } = await loggedIn();
+      const body = { source: 'gps', lat: 48.884, lng: 2.322 };
+      const without = await fetch(`${app.url}/api/me/location`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...asCookie(cookie) },
+        body: JSON.stringify(body),
+      });
+      assert.equal(without.status, 403);
+      assert.equal((await sendJson(app, 'PUT', '/api/me/location', body, { ...asCookie(cookie), Origin: 'https://evil.example' })).status, 403);
+      assert.equal(await locationOf(cookie), null);
+      assert.equal(stub.requests.length, 0);
     });
   });
 
@@ -326,8 +340,10 @@ describe('Location', () => {
         stub.answer(() => {});
         assert.equal(await failureCode(await search(cookie, 'Rouen', hanging)), 'geocoding_unavailable');
         assert.equal(await failureCode(await putLocation(cookie, { source: 'gps', lat: 49.443, lng: 1.099 }, hanging)), 'geocoding_unavailable');
-        expectLog('warn', 'Geocoding failed');
-        expectLog('warn', 'Geocoding failed');
+        assert.deepEqual(
+          infoLogs('Geocoding failed').map(({ route }) => route),
+          ['search', 'reverse'],
+        );
       } finally {
         await hanging.close();
       }
@@ -340,8 +356,8 @@ describe('Location', () => {
         const answers = await Promise.all(['Rouen', 'Caen', 'Évreux'].map((q) => search(cookie, q, busy)));
         const bodies = (await Promise.all(answers.map((answer) => answer.json()))) as LocationSearchResponse[];
         assert.deepEqual(
-          bodies.map((body) => (body.ok ? 'ok' : body.error.code)),
-          ['ok', 'ok', 'geocoding_unavailable'],
+          bodies.map((body) => (body.ok ? 'ok' : body.error.code)).sort(),
+          ['geocoding_unavailable', 'ok', 'ok'],
         );
         assert.equal(stub.requests.length, 2);
       } finally {

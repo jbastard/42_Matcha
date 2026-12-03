@@ -313,6 +313,16 @@ describe('Photos', () => {
       const response = await sendJson(app, 'DELETE', `/api/me/photos/${photo.id}`);
       assert.equal(response.status, 401);
     });
+
+    it('answers 403 without an Origin or with a foreign one', async () => {
+      const { user, cookie } = await loggedIn();
+      const [photo] = (await uploaded(cookie, 'small.png')).profile.photos;
+      const without = await fetch(`${app.url}/api/me/photos/${photo.id}`, { method: 'DELETE', headers: asCookie(cookie) });
+      assert.equal(without.status, 403);
+      assert.equal((await sendJson(app, 'DELETE', `/api/me/photos/${photo.id}`, undefined, { ...asCookie(cookie), Origin: 'https://evil.example' })).status, 403);
+      assert.equal(await photoCount(user.id), 1);
+      assert.equal((await storedFiles()).includes(photo.id), true);
+    });
   });
 
   describe('PUT /api/me/profile-picture', () => {
@@ -374,6 +384,62 @@ describe('Photos', () => {
       const { cookie } = await loggedIn();
       const [photo] = (await uploaded(cookie, 'small.png')).profile.photos;
       assert.equal((await choose(null, { photoId: photo.id })).status, 401);
+    });
+
+    it('answers 403 without an Origin or with a foreign one', async () => {
+      const { cookie } = await loggedIn();
+      await uploaded(cookie, 'small.png');
+      const [first, second] = (await uploaded(cookie, 'small.webp')).profile.photos;
+      const without = await fetch(`${app.url}/api/me/profile-picture`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...asCookie(cookie) },
+        body: JSON.stringify({ photoId: second.id }),
+      });
+      assert.equal(without.status, 403);
+      assert.equal((await sendJson(app, 'PUT', '/api/me/profile-picture', { photoId: second.id }, { ...asCookie(cookie), Origin: 'https://evil.example' })).status, 403);
+      const me = (await (await getJson(app, '/api/me', asCookie(cookie))).json()) as Me;
+      assert.deepEqual(me.profile.photos, [first, second]);
+    });
+  });
+
+  describe('profile writes limit', () => {
+    async function withLimitedApp(run: (limited: TestApp, cookie: string, photos: Me['profile']['photos']) => Promise<void>): Promise<void> {
+      const limited = await startApp({ config: { uploadsDir, rateLimits: { login: 1000, loginIp: 1000, upload: 1000, profileWrites: 2 } } });
+      try {
+        const cookie = await logIn(limited, await createUser(limited.db));
+        const send = async (name: string) =>
+          fetch(`${limited.url}/api/me/photos`, {
+            method: 'POST',
+            headers: { Origin: limited.origin, ...asCookie(cookie) },
+            body: photoForm(await fixture(name), name),
+          });
+        await send('small.png');
+        const result = (await (await send('small.webp')).json()) as Uploaded;
+        assert.ok(result.ok, JSON.stringify(result));
+        await run(limited, cookie, result.me.profile.photos);
+      } finally {
+        await limited.close();
+      }
+    }
+
+    it('counts DELETE /api/me/photos/:id in the Profile writes bucket', async () => {
+      await withLimitedApp(async (limited, cookie, [first, second]) => {
+        assert.equal((await sendJson(limited, 'PATCH', '/api/me', { gender: 'man' }, asCookie(cookie))).status, 200);
+        assert.equal((await sendJson(limited, 'DELETE', `/api/me/photos/${first.id}`, undefined, asCookie(cookie))).status, 200);
+        const third = await sendJson(limited, 'DELETE', `/api/me/photos/${second.id}`, undefined, asCookie(cookie));
+        assert.ok(Number(third.headers.get('Retry-After')) > 0);
+        assert.equal(((await third.json()) as ProtocolError).error.code, 'rate_limited');
+      });
+    });
+
+    it('counts PUT /api/me/profile-picture in the Profile writes bucket', async () => {
+      await withLimitedApp(async (limited, cookie, [first, second]) => {
+        assert.equal((await sendJson(limited, 'PATCH', '/api/me', { gender: 'man' }, asCookie(cookie))).status, 200);
+        assert.equal((await sendJson(limited, 'PUT', '/api/me/profile-picture', { photoId: second.id }, asCookie(cookie))).status, 200);
+        const third = await sendJson(limited, 'PUT', '/api/me/profile-picture', { photoId: first.id }, asCookie(cookie));
+        assert.ok(Number(third.headers.get('Retry-After')) > 0);
+        assert.equal(((await third.json()) as ProtocolError).error.code, 'rate_limited');
+      });
     });
   });
 

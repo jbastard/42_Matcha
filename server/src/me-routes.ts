@@ -1,5 +1,4 @@
 import { Router, type Request, type RequestHandler, type Response } from 'express';
-import { ipKeyGenerator } from 'express-rate-limit';
 import multer from 'multer';
 import type { Me } from '@matcha/shared/api/me.ts';
 import {
@@ -16,7 +15,7 @@ import { apiError, businessFailure, invalidRequest, type ApiHandler } from './ap
 import type { Config } from './config.ts';
 import { now } from './clock.ts';
 import type { Db } from './db.ts';
-import type { Geocoder } from './geocoder.ts';
+import { GEOCODING_UNAVAILABLE_MESSAGE, type Geocoder } from './geocoder.ts';
 import type { Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
 import { deleteTokensOf, issueToken } from './one-time-tokens.ts';
@@ -24,7 +23,7 @@ import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPasswo
 import { reencodePhoto, type PhotoStorage } from './photo-storage.ts';
 import { deletePhoto, insertPhoto, MAX_PHOTOS, photoIdsOf, setProfilePicture } from './photos.ts';
 import { findProfile, recomputeCompleteness, setLocation, updateProfile } from './profiles.ts';
-import type { createRateLimiter } from './rate-limit.ts';
+import { perUser, type createRateLimiter } from './rate-limit.ts';
 import { clearSessionCookie, requireAuth, type RequestSession } from './session-middleware.ts';
 import { deleteSessionsOf } from './sessions.ts';
 import { replaceTags } from './tags.ts';
@@ -36,6 +35,7 @@ const PROFILE_WRITES_WINDOW_MS = 10 * 60_000;
 const HOUR_MS = 3_600_000;
 const EMAIL_CHANGE_TOKEN_TTL_MS = 24 * HOUR_MS;
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const PHOTO_FIELD_REQUIRED = { photo: 'Send one photo in the photo field.' };
 
 const parsePhoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 0 } }).single('photo');
 
@@ -46,7 +46,7 @@ const receivePhoto: RequestHandler = (req, res, next) => {
     } else if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
       res.status(413).json(apiError('payload_too_large', 'The photo is over 10 MB.'));
     } else {
-      res.status(400).json(invalidRequest({ photo: 'Send one photo in the photo field.' }));
+      res.status(400).json(invalidRequest(PHOTO_FIELD_REQUIRED));
     }
   });
 };
@@ -74,32 +74,43 @@ function unauthenticated(res: Response): void {
   res.status(401).json(apiError('unauthenticated', 'You need to log in.'));
 }
 
+function sessionOf(req: Request, res: Response): RequestSession | null {
+  if (!req.session) unauthenticated(res);
+  return req.session ?? null;
+}
+
 export function createMeRouter({ config, db, logger, mailer, photos, geocoder, limitRate, limitGeocoding }: MeDeps): Router {
   const router = Router();
 
   const limitSensitiveAccount = limitRate({
     limit: config.rateLimits.sensitiveAccount,
     windowMs: SENSITIVE_ACCOUNT_WINDOW_MS,
-    key: (req) => (req.session ? `sensitive|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
+    key: perUser('sensitive'),
   });
 
   const limitEmailChange = limitRate({
     limit: config.rateLimits.emailChange,
     windowMs: HOUR_MS,
-    key: (req) => (req.session ? `email-change|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
+    key: perUser('email-change'),
   });
 
   const limitProfileWrites = limitRate({
     limit: config.rateLimits.profileWrites,
     windowMs: PROFILE_WRITES_WINDOW_MS,
-    key: (req) => (req.session ? `profile-writes|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
+    key: perUser('profile-writes'),
   });
 
   const limitUpload = limitRate({
     limit: config.rateLimits.upload,
     windowMs: HOUR_MS,
-    key: (req) => (req.session ? `upload|${req.session.user.id}` : ipKeyGenerator(req.ip ?? '')),
+    key: perUser('upload'),
   });
+
+  async function meOrUnauthenticated(res: Response, userId: string): Promise<Me | null> {
+    const me = await meOf(db, userId);
+    if (me === null) unauthenticated(res);
+    return me;
+  }
 
   async function checkCurrentPassword(
     route: string,
@@ -120,20 +131,15 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
   }
 
   const read: ApiHandler<'GET /api/me'> = async (req, res) => {
-    const me = req.session ? await meOf(db, req.session.user.id) : null;
-    if (me === null) {
-      unauthenticated(res);
-      return;
-    }
-    res.json(me);
+    const session = sessionOf(req, res);
+    if (!session) return;
+    const me = await meOrUnauthenticated(res, session.user.id);
+    if (me) res.json(me);
   };
 
   const updateMe: ApiHandler<'PATCH /api/me'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     const parsed = validateProfilePatch(req.body, now());
     if (!parsed.ok) {
       res.status(400).json(invalidRequest(parsed.fields));
@@ -143,20 +149,13 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
       await updateProfile(tx, session.user.id, parsed.value);
       await recomputeCompleteness(tx, session.user.id);
     });
-    const me = await meOf(db, session.user.id);
-    if (me === null) {
-      unauthenticated(res);
-      return;
-    }
-    res.json(me);
+    const me = await meOrUnauthenticated(res, session.user.id);
+    if (me) res.json(me);
   };
 
   const updateTags: ApiHandler<'PUT /api/me/tags'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     const parsed = validateTags(req.body);
     if (!parsed.ok) {
       res.status(400).json(invalidRequest(parsed.fields));
@@ -166,22 +165,15 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
       await replaceTags(tx, session.user.id, parsed.value.tags);
       await recomputeCompleteness(tx, session.user.id);
     });
-    const me = await meOf(db, session.user.id);
-    if (me === null) {
-      unauthenticated(res);
-      return;
-    }
-    res.json(me);
+    const me = await meOrUnauthenticated(res, session.user.id);
+    if (me) res.json(me);
   };
 
   const uploadPhoto: ApiHandler<'POST /api/me/photos'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     if (!req.file) {
-      res.status(400).json(invalidRequest({ photo: 'Send one photo in the photo field.' }));
+      res.status(400).json(invalidRequest(PHOTO_FIELD_REQUIRED));
       return;
     }
     const photo = await reencodePhoto(req.file.buffer);
@@ -210,20 +202,13 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
       res.json(businessFailure('photo_limit_reached', `You already have ${MAX_PHOTOS} photos. Delete one to add another.`));
       return;
     }
-    const me = await meOf(db, session.user.id);
-    if (me === null) {
-      unauthenticated(res);
-      return;
-    }
-    res.json({ ok: true, me });
+    const me = await meOrUnauthenticated(res, session.user.id);
+    if (me) res.json({ ok: true, me });
   };
 
   const removePhoto: ApiHandler<'DELETE /api/me/photos/:id'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     const { id } = req.params;
     const removed =
       isUuid(id) &&
@@ -237,20 +222,13 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
       return;
     }
     await photos.remove(id);
-    const me = await meOf(db, session.user.id);
-    if (me === null) {
-      unauthenticated(res);
-      return;
-    }
-    res.json(me);
+    const me = await meOrUnauthenticated(res, session.user.id);
+    if (me) res.json(me);
   };
 
   const chooseProfilePicture: ApiHandler<'PUT /api/me/profile-picture'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     const parsed = validateProfilePicture(req.body);
     if (!parsed.ok) {
       res.status(400).json(invalidRequest(parsed.fields));
@@ -260,20 +238,13 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
       res.status(404).json(apiError('not_found', 'This photo does not exist.'));
       return;
     }
-    const me = await meOf(db, session.user.id);
-    if (me === null) {
-      unauthenticated(res);
-      return;
-    }
-    res.json(me);
+    const me = await meOrUnauthenticated(res, session.user.id);
+    if (me) res.json(me);
   };
 
   const updateLocation: ApiHandler<'PUT /api/me/location'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     const parsed = validateLocation(req.body);
     if (!parsed.ok) {
       res.status(400).json(invalidRequest(parsed.fields));
@@ -284,7 +255,7 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
       res.json(
         place.code === 'location_unknown'
           ? businessFailure('location_unknown', 'We could not find a city at this place. Search for it by hand.')
-          : businessFailure('geocoding_unavailable', 'Location search is unavailable, try again.'),
+          : businessFailure('geocoding_unavailable', GEOCODING_UNAVAILABLE_MESSAGE),
       );
       return;
     }
@@ -292,20 +263,13 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
       await setLocation(tx, session.user.id, parsed.value, place.label, now());
       await recomputeCompleteness(tx, session.user.id);
     });
-    const me = await meOf(db, session.user.id);
-    if (me === null) {
-      unauthenticated(res);
-      return;
-    }
-    res.json({ ok: true, me });
+    const me = await meOrUnauthenticated(res, session.user.id);
+    if (me) res.json({ ok: true, me });
   };
 
   const changePassword: ApiHandler<'PUT /api/me/password'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     const parsed = validatePasswordChange(req.body);
     if (!parsed.ok) {
       const { newPassword, ...protocolFields } = parsed.fields;
@@ -337,11 +301,8 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
   };
 
   const changeEmail: ApiHandler<'PUT /api/me/email'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     const parsed = validateEmailChange(req.body);
     if (!parsed.ok) {
       res.status(400).json(invalidRequest(parsed.fields));
@@ -369,38 +330,24 @@ export function createMeRouter({ config, db, logger, mailer, photos, geocoder, l
     });
     const owner = await findAccount(db, session.user.id);
     await mailer.sendEmailChange(email, owner?.firstName ?? '', token);
-    const me = await meOf(db, session.user.id);
-    if (me === null) {
-      unauthenticated(res);
-      return;
-    }
-    res.json({ ok: true, me });
+    const me = await meOrUnauthenticated(res, session.user.id);
+    if (me) res.json({ ok: true, me });
   };
 
   const cancelPendingEmail: ApiHandler<'DELETE /api/me/email/pending'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     await db.transaction(async (tx) => {
       await setPendingEmail(tx, session.user.id, null);
       await deleteTokensOf(tx, session.user.id, ['email_change']);
     });
-    const me = await meOf(db, session.user.id);
-    if (me === null) {
-      unauthenticated(res);
-      return;
-    }
-    res.json(me);
+    const me = await meOrUnauthenticated(res, session.user.id);
+    if (me) res.json(me);
   };
 
   const deleteAccount: ApiHandler<'DELETE /api/me'> = async (req, res) => {
-    const session = req.session;
-    if (!session) {
-      unauthenticated(res);
-      return;
-    }
+    const session = sessionOf(req, res);
+    if (!session) return;
     const parsed = validateDeleteAccount(req.body);
     if (!parsed.ok) {
       res.status(400).json(invalidRequest(parsed.fields));
