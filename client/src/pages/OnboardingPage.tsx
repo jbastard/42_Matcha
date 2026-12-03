@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { validateProfilePatch, validateTags } from '@matcha/shared/validation.ts';
 import { ApiProtocolError } from '../api.ts';
-import { useMe, useTagSuggestions, useUpdateMe, useUpdateTags, useUploadPhoto, type ProfileUpdate } from '../me.ts';
+import {
+  useChooseProfilePicture,
+  useDeletePhoto,
+  useMe,
+  useTagSuggestions,
+  useUpdateMe,
+  useUpdateTags,
+  useUploadPhoto,
+  type ProfileUpdate,
+} from '../me.ts';
 import { OnboardingScreen, type OnboardingStep } from '../screens/OnboardingScreen.tsx';
 import type { AboutValues } from '../screens/profileFields.tsx';
 import { ErrorState } from '../ui/ErrorState.tsx';
@@ -17,6 +26,8 @@ export function OnboardingPage() {
   const updateMe = useUpdateMe();
   const updateTags = useUpdateTags();
   const uploadPhoto = useUploadPhoto();
+  const deletePhoto = useDeletePhoto();
+  const chooseProfilePicture = useChooseProfilePicture();
   const [photoError, setPhotoError] = useState<string>();
   const [step, setStep] = useState<OnboardingStep>(1);
   const [aboutErrors, setAboutErrors] = useState<FieldErrors<keyof AboutValues>>({});
@@ -86,6 +97,17 @@ export function OnboardingPage() {
     }
   }
 
+  async function changePhotos(change: Promise<ProfileUpdate>) {
+    setPhotoError(undefined);
+    try {
+      const update = await change;
+      if (update.ok) return;
+      setPhotoError(update.error.code === 'rate_limited' ? waitText(update.retryAfter) : update.error.message);
+    } catch {
+      setPhotoError(GENERIC_ERROR);
+    }
+  }
+
   function goBack() {
     setFormError(undefined);
     setStep((current) => (current > 1 ? ((current - 1) as OnboardingStep) : current));
@@ -111,8 +133,8 @@ export function OnboardingPage() {
       onTagQueryChange={setTagQuery}
       photos={{
         onUpload: (photo) => void upload(photo),
-        onDelete: () => {},
-        onChooseProfilePicture: () => {},
+        onDelete: (id) => void changePhotos(deletePhoto.mutateAsync(id)),
+        onChooseProfilePicture: (id) => void changePhotos(chooseProfilePicture.mutateAsync(id)),
         uploading: uploadPhoto.isPending,
         error: photoError,
       }}

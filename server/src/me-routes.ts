@@ -2,7 +2,7 @@ import { Router, type Request, type RequestHandler, type Response } from 'expres
 import { ipKeyGenerator } from 'express-rate-limit';
 import multer from 'multer';
 import type { Me } from '@matcha/shared/api/me.ts';
-import { validateDeleteAccount, validateEmailChange, validatePasswordChange, validateProfilePatch, validateTags } from '@matcha/shared/validation.ts';
+import { isUuid, validateDeleteAccount, validateEmailChange, validatePasswordChange, validateProfilePatch, validateProfilePicture, validateTags } from '@matcha/shared/validation.ts';
 import { apiError, businessFailure, invalidRequest, type ApiHandler } from './api.ts';
 import type { Config } from './config.ts';
 import { now } from './clock.ts';
@@ -12,7 +12,7 @@ import type { Mailer } from './mailer.ts';
 import { deleteTokensOf, issueToken } from './one-time-tokens.ts';
 import { hashPassword, passwordPolicyViolation, verifyAgainstDummy, verifyPassword } from './password.ts';
 import { reencodePhoto, type PhotoStorage } from './photo-storage.ts';
-import { insertPhoto } from './photos.ts';
+import { deletePhoto, insertPhoto, MAX_PHOTOS, photoIdsOf, setProfilePicture } from './photos.ts';
 import { findProfile, recomputeCompleteness, updateProfile } from './profiles.ts';
 import type { createRateLimiter } from './rate-limit.ts';
 import { clearSessionCookie, requireAuth, type RequestSession } from './session-middleware.ts';
@@ -178,9 +178,14 @@ export function createMeRouter({ config, db, logger, mailer, photos, limitRate }
       return;
     }
     let storedId: string | null = null;
+    let limitReached = false;
     try {
       await db.transaction(async (tx) => {
         const id = await insertPhoto(tx, session.user.id);
+        if (id === null) {
+          limitReached = true;
+          return;
+        }
         await recomputeCompleteness(tx, session.user.id);
         await photos.write(id, photo);
         storedId = id;
@@ -189,12 +194,66 @@ export function createMeRouter({ config, db, logger, mailer, photos, limitRate }
       if (storedId !== null) await photos.remove(storedId);
       throw error;
     }
+    if (limitReached) {
+      res.json(businessFailure('photo_limit_reached', `You already have ${MAX_PHOTOS} photos. Delete one to add another.`));
+      return;
+    }
     const me = await meOf(db, session.user.id);
     if (me === null) {
       unauthenticated(res);
       return;
     }
     res.json({ ok: true, me });
+  };
+
+  const removePhoto: ApiHandler<'DELETE /api/me/photos/:id'> = async (req, res) => {
+    const session = req.session;
+    if (!session) {
+      unauthenticated(res);
+      return;
+    }
+    const { id } = req.params;
+    const removed =
+      isUuid(id) &&
+      (await db.transaction(async (tx) => {
+        if (!(await deletePhoto(tx, session.user.id, id))) return false;
+        await recomputeCompleteness(tx, session.user.id);
+        return true;
+      }));
+    if (!removed) {
+      res.status(404).json(apiError('not_found', 'This photo does not exist.'));
+      return;
+    }
+    await photos.remove(id);
+    const me = await meOf(db, session.user.id);
+    if (me === null) {
+      unauthenticated(res);
+      return;
+    }
+    res.json(me);
+  };
+
+  const chooseProfilePicture: ApiHandler<'PUT /api/me/profile-picture'> = async (req, res) => {
+    const session = req.session;
+    if (!session) {
+      unauthenticated(res);
+      return;
+    }
+    const parsed = validateProfilePicture(req.body);
+    if (!parsed.ok) {
+      res.status(400).json(invalidRequest(parsed.fields));
+      return;
+    }
+    if (!(await db.transaction((tx) => setProfilePicture(tx, session.user.id, parsed.value.photoId)))) {
+      res.status(404).json(apiError('not_found', 'This photo does not exist.'));
+      return;
+    }
+    const me = await meOf(db, session.user.id);
+    if (me === null) {
+      unauthenticated(res);
+      return;
+    }
+    res.json(me);
   };
 
   const changePassword: ApiHandler<'PUT /api/me/password'> = async (req, res) => {
@@ -309,7 +368,12 @@ export function createMeRouter({ config, db, logger, mailer, photos, limitRate }
       res.json(failure);
       return;
     }
-    await db.transaction((tx) => deleteUser(tx, session.user.id));
+    const photoIds = await db.transaction(async (tx) => {
+      const ids = await photoIdsOf(tx, session.user.id);
+      await deleteUser(tx, session.user.id);
+      return ids;
+    });
+    await Promise.all(photoIds.map((id) => photos.remove(id)));
     clearSessionCookie(res);
     res.json({ ok: true });
   };
@@ -321,6 +385,8 @@ export function createMeRouter({ config, db, logger, mailer, photos, limitRate }
   router.delete('/email/pending', requireAuth, cancelPendingEmail);
   router.put('/tags', requireAuth, limitProfileWrites, updateTags);
   router.post('/photos', requireAuth, limitUpload, receivePhoto, uploadPhoto);
+  router.delete('/photos/:id', requireAuth, limitProfileWrites, removePhoto);
+  router.put('/profile-picture', requireAuth, limitProfileWrites, chooseProfilePicture);
   router.put('/password', requireAuth, limitSensitiveAccount, changePassword);
   return router;
 }

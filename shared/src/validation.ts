@@ -1,6 +1,14 @@
 import type { LoginBody, PasswordResetBody, PasswordResetRequestBody, RegisterBody, VerifyBody } from './api/auth.ts';
 import type { Gender } from './api/common.ts';
-import type { DeleteAccountBody, EmailChangeBody, PasswordChangeBody, ProfilePatchBody, TagsBody, TagSuggestionsQuery } from './api/me.ts';
+import type {
+  DeleteAccountBody,
+  EmailChangeBody,
+  PasswordChangeBody,
+  ProfilePatchBody,
+  ProfilePictureBody,
+  TagsBody,
+  TagSuggestionsQuery,
+} from './api/me.ts';
 
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
@@ -225,6 +233,10 @@ export function validateTags(input: unknown): Validation<TagsBody> {
   if (tags.length < 1 || tags.length > MAX_TAGS) return count;
   if (!tags.every((tag) => TAG.test(tag))) return { ok: false, fields: { tags: 'Use 2 to 30 lowercase letters, digits or hyphens per tag.' } };
   return { ok: true, value: { tags } };
+}
+
+export function validateProfilePicture(input: unknown): Validation<ProfilePictureBody> {
+  return validateFields<ProfilePictureBody>(input, { photoId: (value) => (isUuid(value) ? null : 'Choose one of your photos.') });
 }
 
 export function validateTagPrefix(input: unknown): Validation<TagSuggestionsQuery> {

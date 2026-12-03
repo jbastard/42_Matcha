@@ -24,6 +24,7 @@ import type {
   PasswordChangeBody,
   PasswordChangeResponse,
   PhotoUploadResponse,
+  ProfilePictureBody,
   ProfilePatchBody,
   ProfilePatchResponse,
   TagsBody,
@@ -33,7 +34,7 @@ import type {
 } from './me.ts';
 import type { SessionResponse } from './session.ts';
 
-type Route = { query?: Record<string, string>; body?: unknown; response: unknown };
+type Route = { params?: Record<string, string>; query?: Record<string, string>; body?: unknown; response: unknown };
 
 type RouteMap<Routes extends Record<string, Route>> = Routes;
 
@@ -52,6 +53,8 @@ export type ApiRoutes = RouteMap<{
   'PUT /api/me/tags': { body: TagsBody; response: TagsResponse };
   'GET /api/tags': { query: TagSuggestionsQuery; response: TagSuggestionsResponse };
   'POST /api/me/photos': { body: FormData; response: PhotoUploadResponse };
+  'DELETE /api/me/photos/:id': { params: { id: string }; response: Me };
+  'PUT /api/me/profile-picture': { body: ProfilePictureBody; response: Me };
   'PUT /api/me/password': { body: PasswordChangeBody; response: PasswordChangeResponse };
   'PUT /api/me/email': { body: EmailChangeBody; response: EmailChangeResponse };
   'DELETE /api/me/email/pending': { response: Me };

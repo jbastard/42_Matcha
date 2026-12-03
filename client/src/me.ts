@@ -58,6 +58,14 @@ export function useUploadPhoto() {
   });
 }
 
+export function useDeletePhoto() {
+  return useProfileMutation((id: string) => request('DELETE /api/me/photos/:id', { id }));
+}
+
+export function useChooseProfilePicture() {
+  return useProfileMutation((photoId: string) => request('PUT /api/me/profile-picture', { photoId }));
+}
+
 export function useTagSuggestions(query: string): string[] {
   const parsed = validateTagPrefix({ prefix: query });
   const prefix = parsed.ok ? parsed.value.prefix : '';

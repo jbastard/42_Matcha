@@ -4,7 +4,7 @@ import type { ApiRoutes } from '@matcha/shared/api/routes.ts';
 import type { ApiError } from '@matcha/shared/api/common.ts';
 
 export type ApiHandler<Route extends keyof ApiRoutes> = RequestHandler<
-  ParamsDictionary,
+  ApiRoutes[Route] extends { params: infer Params extends Record<string, string> } ? Params : ParamsDictionary,
   ApiRoutes[Route]['response'] | { error: ApiError },
   unknown
 >;

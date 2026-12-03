@@ -40,6 +40,8 @@ export type TagSuggestionsResponse = string[] | { ok: false; error: ApiError };
 
 export type PhotoUploadResponse = Result<{ me: Me }>;
 
+export type ProfilePictureBody = { photoId: string };
+
 export type PasswordChangeBody = { currentPassword: string; newPassword: string };
 export type PasswordChangeResponse = Result;
 

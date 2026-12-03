@@ -7,6 +7,7 @@ import {
   validateEmailChange,
   validateLogin,
   validateProfilePatch,
+  validateProfilePicture,
   validatePasswordChange,
   validatePasswordReset,
   validatePasswordResetRequest,
@@ -452,6 +453,19 @@ describe('isUuid', () => {
   it('rejects anything else', () => {
     for (const value of ['', 'nope', '0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2', '0193a1b2c3d47e5f8a6b7c8d9e0f1a2b', "0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2' OR '1'='1", '0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2g']) {
       assert.equal(isUuid(value), false, value);
+    }
+  });
+});
+
+describe('validateProfilePicture', () => {
+  it('accepts a uuid photoId', () => {
+    const photoId = '0193a1b2-0000-7000-8000-000000000000';
+    assert.deepEqual(validateProfilePicture({ photoId }), { ok: true, value: { photoId } });
+  });
+
+  it('rejects a missing, non-text or malformed photoId', () => {
+    for (const input of [{}, { photoId: 42 }, { photoId: 'nope' }, { photoId: "1' OR '1'='1" }]) {
+      assert.equal(validateProfilePicture(input).ok, false, JSON.stringify(input));
     }
   });
 });
