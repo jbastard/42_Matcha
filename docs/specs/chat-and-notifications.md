@@ -68,7 +68,7 @@ A notification from an actor to a recipient is created only when all hold:
 3. the recipient has not uncrushed the actor since last crushing them (R-VIEW-05): an uncrush is stored and lifted when the withdrawer sends a new crush;
 4. the recipient has no unread notification of the same type from the same actor.
 
-Rules 2 and 3 suppress notifications only. The underlying fact (visit, crush, message) is still recorded and still counts toward the popularity score.
+Rules 2 and 3 suppress notifications only. The underlying fact (visit, crush, message) is still recorded; visits and crushes still count toward the Popularity Score (messages never do, `docs/specs/database-schema.md`).
 
 ### Listing and reading
 

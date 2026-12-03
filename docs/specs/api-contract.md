@@ -70,7 +70,7 @@ Every success is `200` with a JSON body: no `201`, no `204`. A mutation returns 
 |---|---|
 | `validation_failed` | A rule only the server can check failed (common password, uniqueness), with `fields` |
 | `rate_limited` | Over a limit of `docs/specs/security.md` or of a spec it lists; `Retry-After` header set |
-| `unavailable` | The other user is missing, blocked or fake-reported either way, incompatible or incomplete; never says which |
+| `unavailable` | The other user is missing, blocked either way (a Fake Report blocks), incompatible or incomplete; never says which. A repeated Block or Fake Report answers `ok` (idempotent) |
 
 ### Pagination
 
@@ -194,14 +194,13 @@ Behaviour in `docs/specs/authentication.md`.
 | `DELETE /api/me/photos/:id` | auth | | `Me` | |
 | `PUT /api/me/profile-picture` | auth | `photoId` | `Me` | |
 | `GET /api/locations/search` | auth | `q` | `{ ok: true, candidates: { label, lat, lng }[] }`, at most 5 | `geocoding_unavailable` |
-| `PUT /api/me/location` | auth | `source: 'gps' \| 'manual', lat, lng` | `{ ok: true, me: Me }` | `geocoding_unavailable` |
+| `PUT /api/me/location` | auth | `source: 'gps' \| 'manual', lat, lng` | `{ ok: true, me: Me }` | `geocoding_unavailable`, `location_unknown` |
 | `GET /api/photos/:id` | auth | | the image, `Content-Type` fixed, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=3600`; 404 after a Block or Fake Report either way (`docs/specs/security.md`) | |
 
 - Email change, Account Deletion and the blocked users list follow `docs/specs/account-lifecycle.md`. `password_required` answers a user without a password (OAuth bonus).
 - `PUT /api/me/password` keeps the current session and deletes the others (`docs/specs/authentication.md`).
-- Location: the device position (R-PROF-07) and a manual candidate (R-PROF-08) both arrive as coordinates; the server reverse-geocodes them (Nominatim zoom 14, cached) and stores its own label, never one sent by the client. Manual search runs on submit, never per keystroke (Nominatim usage policy, `docs/research/geolocation.md`).
+- Location: the device position (R-PROF-07) and a manual candidate (R-PROF-08) both arrive as coordinates; the server reverse-geocodes them (Nominatim zoom 14, cached) and stores its own label ("<neighbourhood>, <city>": the first of `suburb`, `neighbourhood`, `quarter`, `city_district`, then the first of `city`, `town`, `village`, `municipality`; the city alone without a neighbourhood; `location_unknown` without a city), never one sent by the client. Manual search runs on submit, never per keystroke (Nominatim usage policy, `docs/research/geolocation.md`).
 - Photos: upload pipeline of `docs/specs/security.md`; `invalid_image` covers any file the decoder rejects. Deleting the Profile Picture promotes the oldest photo (`docs/specs/database-schema.md`).
-- `GET /api/photos/:id` needs a session but checks no relation: ids are `uuidv7`, not enumerable.
 
 ### Browse
 
@@ -291,7 +290,7 @@ type Notification = {
 | `counts` | `Counts` |
 | `conversation-closed` | `{ conversationId }` |
 
-- Close code `4001` means the session ended (logout, password change or reset, expiry). The client does not reconnect: it calls `GET /api/session` and goes to Log in.
+- Close code `4001` means the session ended (logout, password change or reset, expiry). Close code `4002` means a newer socket of the same user replaced this one: the client does not reconnect until the tab regains focus. The client does not reconnect: it calls `GET /api/session` and goes to Log in.
 - Other closes: the client reconnects with the backoff of the chat spec, checking `GET /api/session` first.
 - A forming Connection needs no event: the user who crushed back reads `connected: true` from the `PUT` response, the other gets the `connection` notification; both invalidate the conversation list.
 

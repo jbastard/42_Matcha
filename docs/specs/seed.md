@@ -6,7 +6,7 @@ The data set that fills the database with at least 500 distinct profiles for the
 
 - `npm run db:seed` on an empty migrated database. It refuses when any user exists, and when `SEED_DEMO_PASSWORD` is unset.
 - `npm run db:reset` reseeds in development only.
-- On the VPS: `docker compose run --rm app npm run db:seed` (human step 9 of `docs/specs/hosting-and-release.md`).
+- On the VPS: a stage of `deploy/wizard.sh` writes `SEED_DEMO_PASSWORD` and runs the seed script with `node` directly in a one-off `app` container, as the `migrate` service does (the container has no `.env` file for `npm run`).
 - No network access: no Nominatim, no download. The integration test of `docs/specs/testing.md` runs it against `matcha_test`.
 
 ## Determinism and time

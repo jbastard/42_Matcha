@@ -4,7 +4,7 @@ The database is PostgreSQL 18 with the PostGIS 3.7 extension, run from the pinne
 
 ## Locations
 
-A user's location is a `geography(Point,4326)` column with a GiST index. Proximity filters use `ST_DWithin` and distance sorts use `ST_Distance`, both in meters on the spheroid (R-BROW-03/04/05/06, R-SRCH-01/02). Alongside the point the row keeps the neighbourhood label, the source (`gps` or `manual`) and the update time. The point is stored as received and never leaves the server: the API exposes only another user's neighbourhood label and a distance rounded to the kilometre (R-PROF-07). Nominatim responses are cached in a `geocode_cache` table with a TTL, as its usage policy requires; the seed reuses it.
+A user's location is a `geography(Point,4326)` column with a GiST index. Proximity filters use `ST_DWithin` and distance sorts use `ST_Distance`, both in meters on the spheroid (R-BROW-03/04/05/06, R-SRCH-01/02). Alongside the point the row keeps the neighbourhood label, the source (`gps` or `manual`) and the update time. The point is stored as received and never leaves the server: the API exposes only another user's neighbourhood label and a distance rounded to the kilometre (R-PROF-07). Nominatim responses are cached in a `geocode_cache` table with a TTL, as its usage policy requires. The seed never calls Nominatim and leaves the cache empty (`docs/specs/seed.md`).
 
 ## Queries and migrations
 
