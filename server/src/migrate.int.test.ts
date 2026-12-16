@@ -47,7 +47,7 @@ describe('migrate', () => {
   });
 });
 
-describe('profiles migration', () => {
+describe('slice migrations', () => {
   const schema = `migrate_test_${randomUUID().replaceAll('-', '')}`;
   let admin: Db;
   let db: Db;
@@ -73,9 +73,22 @@ describe('profiles migration', () => {
       "INSERT INTO users (username, email, first_name, last_name) VALUES ('before_profiles', 'before@example.test', 'Ada', 'Lovelace') RETURNING id",
     ))!;
 
-    assert.deepEqual(await migrate(db, silentLogger, MIGRATIONS), ['0002_profiles.sql']);
+    await copyFile(join(MIGRATIONS, '0002_profiles.sql'), join(accountsOnly, '0002_profiles.sql'));
+    assert.deepEqual(await migrate(db, silentLogger, accountsOnly), ['0002_profiles.sql']);
     assert.deepEqual(await db.many('SELECT user_id, gender, seeks_men, seeks_women, is_complete FROM profiles'), [
       { user_id: id, gender: null, seeks_men: true, seeks_women: true, is_complete: false },
     ]);
+  });
+
+  it('adds the relations tables on a database holding profile-slice data', async () => {
+    assert.deepEqual(await migrate(db, silentLogger, MIGRATIONS), ['0003_relations.sql']);
+    const tables = await db.many<{ tablename: string }>(
+      "SELECT tablename FROM pg_tables WHERE schemaname = $1 AND tablename IN ('crushes', 'uncrushes', 'blocks', 'fake_reports', 'visits') ORDER BY tablename",
+      [schema],
+    );
+    assert.deepEqual(
+      tables.map(({ tablename }) => tablename),
+      ['blocks', 'crushes', 'fake_reports', 'uncrushes', 'visits'],
+    );
   });
 });
