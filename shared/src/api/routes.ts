@@ -36,6 +36,7 @@ import type {
   TagSuggestionsQuery,
   TagSuggestionsResponse,
 } from './me.ts';
+import type { ProfileResponse } from './profiles.ts';
 import type { SessionResponse } from './session.ts';
 
 type Route = { params?: Record<string, string>; query?: Record<string, string>; body?: unknown; response: unknown };
@@ -65,4 +66,5 @@ export type ApiRoutes = RouteMap<{
   'PUT /api/me/email': { body: EmailChangeBody; response: EmailChangeResponse };
   'DELETE /api/me/email/pending': { response: Me };
   'DELETE /api/me': { body: DeleteAccountBody; response: DeleteAccountResponse };
+  'GET /api/profiles/:id': { params: { id: string }; response: ProfileResponse };
 }>;

@@ -13,6 +13,7 @@ import type { Mailer } from './mailer.ts';
 import { createMeRouter } from './me-routes.ts';
 import { createPhotoStorage } from './photo-storage.ts';
 import { createPhotosRouter } from './photos-routes.ts';
+import { createProfilesRouter } from './profiles-routes.ts';
 import { createRateLimiter, perUser } from './rate-limit.ts';
 import { loadSession } from './session-middleware.ts';
 import { createSessionRouter } from './session-routes.ts';
@@ -176,6 +177,7 @@ export function createApp({ config, db, logger, mailer, version, clientDir, test
   api.use('/locations', createLocationsRouter({ geocoder, limitGeocoding }));
   api.use('/tags', createTagsRouter({ config, db, limitRate }));
   api.use('/photos', createPhotosRouter({ db, storage: photos }));
+  api.use('/profiles', createProfilesRouter({ db }));
   if (testRoutes) api.use('/_test', testRoutes);
   api.use((_req, res) => {
     res.status(404).json(apiError('not_found', 'This API route does not exist.'));

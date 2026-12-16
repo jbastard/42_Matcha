@@ -76,6 +76,26 @@ export async function recomputeCompleteness(tx: Queries, userId: string): Promis
   );
 }
 
+export function interestedIn({ seeks_men, seeks_women }: { seeks_men: boolean; seeks_women: boolean }): Gender[] {
+  return [...(seeks_men ? ['man' as const] : []), ...(seeks_women ? ['woman' as const] : [])];
+}
+
+export async function findTagNames(tx: Queries, userId: string): Promise<string[]> {
+  const rows = await tx.many<{ name: string }>(
+    'SELECT tags.name FROM profile_tags JOIN tags ON tags.id = profile_tags.tag_id WHERE profile_tags.user_id = $1 ORDER BY tags.name',
+    [userId],
+  );
+  return rows.map(({ name }) => name);
+}
+
+export async function findPhotos(tx: Queries, userId: string): Promise<Photo[]> {
+  const rows = await tx.many<{ id: string; is_profile_picture: boolean }>(
+    'SELECT id, is_profile_picture FROM photos WHERE user_id = $1 ORDER BY created_at, id',
+    [userId],
+  );
+  return rows.map((photo) => ({ id: photo.id, url: photoUrl(photo.id), isProfilePicture: photo.is_profile_picture }));
+}
+
 export async function findProfile(tx: Queries, userId: string): Promise<Profile | null> {
   const row = await tx.one<{
     gender: Gender | null;
@@ -95,22 +115,13 @@ export async function findProfile(tx: Queries, userId: string): Promise<Profile 
     [userId],
   );
   if (row === null) return null;
-  const tags = await tx.many<{ name: string }>(
-    'SELECT tags.name FROM profile_tags JOIN tags ON tags.id = profile_tags.tag_id WHERE profile_tags.user_id = $1 ORDER BY tags.name',
-    [userId],
-  );
-  const photos = await tx.many<{ id: string; is_profile_picture: boolean }>(
-    'SELECT id, is_profile_picture FROM photos WHERE user_id = $1 ORDER BY created_at, id',
-    [userId],
-  );
-  const interestedIn: Gender[] = [...(row.seeks_men ? ['man' as const] : []), ...(row.seeks_women ? ['woman' as const] : [])];
   return {
     gender: row.gender,
-    interestedIn,
+    interestedIn: interestedIn(row),
     biography: row.biography,
     birthDate: row.birth_date,
-    tags: tags.map(({ name }) => name),
-    photos: photos.map((photo): Photo => ({ id: photo.id, url: photoUrl(photo.id), isProfilePicture: photo.is_profile_picture })),
+    tags: await findTagNames(tx, userId),
+    photos: await findPhotos(tx, userId),
     location:
       row.location_label !== null && row.location_source !== null && row.location_updated_at !== null
         ? { label: row.location_label, source: row.location_source, updatedAt: row.location_updated_at.toISOString() }

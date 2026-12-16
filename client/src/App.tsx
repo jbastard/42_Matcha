@@ -8,6 +8,7 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx';
 import { LogInPage } from './pages/LogInPage.tsx';
 import { MyProfilePage } from './pages/MyProfilePage.tsx';
 import { OnboardingPage } from './pages/OnboardingPage.tsx';
+import { ProfileViewPage } from './pages/ProfileViewPage.tsx';
 import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { SignUpPage } from './pages/SignUpPage.tsx';
@@ -49,7 +50,7 @@ export function App() {
           <Route path="/chat" element={<ComingSoonPage title="Chat" />} />
           <Route path="/chat/:id" element={<ComingSoonPage title="Conversation" />} />
           <Route path="/notifications" element={<ComingSoonPage title="Notifications" />} />
-          <Route path="/profiles/:id" element={<ComingSoonPage title="Profile" />} />
+          <Route path="/profiles/:id" element={<ProfileViewPage />} />
         </Route>
         <Route element={<Guard access="any" />}>
           <Route path="/confirm-email" element={<ConfirmEmailPage />} />
